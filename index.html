@@ -2,427 +2,1072 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Readymade 2.0 - Grape Soda AR Artifact</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Readymade 2.0 - Interactive Digital Art</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <style>
-    body { margin: 0; overflow: hidden; background: #090612; font-family: 'Pretendard', sans-serif; user-select: none; }
-    #cam-video {
-      position: fixed; inset: 0; width: 100%; height: 100%;
-      object-fit: cover; display: none; z-index: 0;
-    }
-    canvas { position: relative; z-index: 1; display: block; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #090a0f; }
+    body { font-family: 'Pretendard', -apple-system, 'Apple SD Gothic Neo', sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    #main-canvas { position: fixed; inset: 0; z-index: 1; display: block; touch-action: none; }
+    /* MindAR가 카메라 영상 + AR 캔버스를 이 안에 넣는다 */
+    #ar-container { position: fixed; inset: 0; z-index: 1; overflow: hidden; display: none; background: #000; touch-action: none; }
 
-    #ui-top {
-      position: fixed; top: 24px; width: 100%; text-align: center; z-index: 2;
-      color: #ffffff; pointer-events: none; transition: opacity 0.6s ease;
-    }
-    #ui-top h1 { margin: 0; font-size: 20px; letter-spacing: 4px; font-weight: 800; color: #d8b4fe; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
-    #ui-top p { margin: 6px 0 0; font-size: 13px; color: #e9d5ff; letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
+    /* WebXR dom-overlay 루트: 모든 UI는 이 안에 있어야 AR 중에도 보인다 */
+    #overlay { position: fixed; inset: 0; z-index: 2; pointer-events: none; color: #fff; }
+    #overlay button { pointer-events: auto; }
 
-    #ar-btn {
-      position: fixed; top: 24px; right: 18px; z-index: 3;
-      padding: 8px 14px; border-radius: 999px;
-      border: 1px solid rgba(192, 132, 252, 0.7);
-      background: rgba(24, 12, 46, 0.8); color: #e9d5ff;
-      font-size: 12px; font-weight: 700; letter-spacing: 1px;
-      cursor: pointer; backdrop-filter: blur(8px);
+    #ui-top { position: absolute; top: calc(22px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; transition: opacity .6s ease; }
+    #ui-top h1 { margin: 0; font-size: 20px; letter-spacing: 4px; font-weight: 800; color: #38bdf8; text-shadow: 0 2px 10px rgba(0,0,0,.85); }
+    #ui-top p  { margin: 6px 0 0; font-size: 12.5px; color: #cbd5e1; letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0,0,0,.85); }
+
+    .btn-row { position: absolute; top: calc(78px + env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 8px; }
+    .pill {
+      padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(56,189,248,.65);
+      background: rgba(15,23,42,.8); color: #38bdf8; font: 700 12px 'Pretendard', sans-serif; letter-spacing: 1px;
+      cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
-    #ar-btn.active { background: #a855f7; color: #ffffff; border-color: #facc15; }
+    .pill.active { background: #38bdf8; color: #090d16; }
+    .pill[hidden] { display: none; }
 
     #artifact-caption {
-      position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%); z-index: 2;
-      width: 86%; max-width: 460px; padding: 14px 20px;
-      background: rgba(24, 12, 46, 0.84); backdrop-filter: blur(10px);
-      border: 1px solid rgba(192, 132, 252, 0.55); border-radius: 12px;
-      color: #faf5ff; text-align: center; pointer-events: none;
-      opacity: 0; transition: all 0.5s ease;
+      position: absolute; bottom: calc(58px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+      width: 86%; max-width: 460px; padding: 14px 20px; box-sizing: border-box;
+      background: rgba(15,23,42,.84); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(192,132,252,.55); border-radius: 12px; color: #f8fafc; text-align: center;
+      opacity: 0; transition: all .5s ease;
     }
-    #artifact-caption.active { opacity: 1; bottom: 70px; }
-    #artifact-caption .tag { font-size: 11px; color: #facc15; font-weight: 700; letter-spacing: 2px; }
-    #artifact-caption .desc { margin-top: 6px; font-size: 13px; line-height: 1.5; color: #f3e8ff; }
+    #artifact-caption.active { opacity: 1; bottom: calc(70px + env(safe-area-inset-bottom)); }
+    #artifact-caption .tag  { font-size: 11px; color: #c084fc; font-weight: 700; letter-spacing: 2px; }
+    #artifact-caption .desc { margin-top: 6px; font-size: 13px; line-height: 1.55; color: #e2e8f0; word-break: keep-all; }
 
-    #guide {
-      position: fixed; bottom: 20px; width: 100%; text-align: center; z-index: 2;
-      color: rgba(243, 232, 255, 0.88); font-size: 12.5px; pointer-events: none;
-      letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0,0,0,0.85);
-    }
+    #guide { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center;
+      color: rgba(255,255,255,.88); font-size: 12.5px; letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0,0,0,.85); padding: 0 16px; }
+
+    #loading { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: #090a0f;
+      color: #38bdf8; font: 700 12px 'Pretendard', sans-serif; letter-spacing: 3px; transition: opacity .6s ease; }
+    #loading.hide { opacity: 0; pointer-events: none; }
   </style>
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
       }
     }
   </script>
 </head>
 <body>
-  <video id="cam-video" autoplay playsinline muted></video>
-  <button id="ar-btn">AR CAM: OFF</button>
+  <div id="ar-container"></div>
+  <div id="loading">LOADING ARTIFACT…</div>
 
-  <div id="ui-top">
-    <h1>READYMADE 2.0</h1>
-    <p id="status-text">STEP 1 · TAP THE GRAPE CAN TO UNLEASH AR ARTIFACT</p>
-  </div>
-
-  <div id="artifact-caption">
-    <div class="tag">AUGMENTED ARTIFACT #01 · GRAPE EDITION</div>
-    <div class="desc">
-      일상의 포도 탄산 음료 캔이 디지털 개입을 만나 개봉 탭에서 보라빛 아우라와<br/>
-      네온 텍스트가 피어오르는 증강현실 미디어아트 오브제로 재탄생합니다.
+  <div id="overlay">
+    <div id="ui-top">
+      <h1>READYMADE 2.0</h1>
+      <p id="status-text">STATE: ORDINARY DISCARDED OBJECT</p>
     </div>
-  </div>
 
-  <div id="guide">TAP CAN TO BURST FIZZ · DRAG TO ROTATE · PINCH TO ZOOM</div>
+    <div class="btn-row">
+      <button id="ar-btn" class="pill">📷 AR 카메라 시작</button>
+      <button id="skin-btn" class="pill" hidden>가상 캔: 숨김 (실물)</button>
+    </div>
+
+    <div id="artifact-caption">
+      <div class="tag">AUGMENTED ARTIFACT #01 · READYMADE 2.0</div>
+      <div class="desc">
+        소비된 뒤 버려진 음료 캔이 관객의 터치와 디지털 개입을 만나<br/>
+        새로운 아우라를 지닌 증강현실 예술 오브제로 재탄생합니다.
+      </div>
+    </div>
+
+    <div id="guide">CLICK THE CAN TO AWAKEN ARTIFACT · DRAG TO ROTATE</div>
+  </div>
 
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // ───────────────────────── 기본 설정 ─────────────────────────
+    const CAN_HEIGHT = 2.4;            // 화면용 캔 높이 (씬 단위)
+    // target.jpg(캔 정면 사진을 캔 테두리에 딱 맞게 자른 것) 기준 비율 — AR에서 효과를 실물 캔에 맞추는 데 사용
+    const TARGET_ASPECT = 1.748;       // 사진 높이 / 너비
+    const TARGET_BODY_D = 0.915;       // 캔 몸통 지름 / 사진 너비
+    const MINDAR_VER = '1.2.5';
+    const BG_COLOR = 0x090a0f;
+
+    const $ = (id) => document.getElementById(id);
+    const statusText = $('status-text');
+    const guide = $('guide');
+    const caption = $('artifact-caption');
+    const arBtn = $('ar-btn');
+    const skinBtn = $('skin-btn');
+    const arContainer = $('ar-container');
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x090612);
+    scene.background = new THREE.Color(BG_COLOR);
 
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 1.5, 6.8);
+    const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.01, 100);
+    camera.position.set(0, 1.4, 6.8);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.0;
+    renderer.domElement.id = 'main-canvas';
     document.body.appendChild(renderer.domElement);
+
+    // 금속 재질은 반사할 환경이 있어야 금속처럼 보인다
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
+    controls.enablePan = false;
+    controls.minDistance = 3;
+    controls.maxDistance = 12;
+    controls.target.set(0, 0, 0);
 
-    scene.add(new THREE.AmbientLight(0xf3e8ff, 1.15));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.6);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
     keyLight.position.set(5, 8, 5);
     scene.add(keyLight);
 
-    // 웰치스 퍼플 & 골드 네온 라이트
-    const neonViolet = new THREE.PointLight(0xa855f7, 0, 14);
-    neonViolet.position.set(2.5, 1.8, 2.5);
-    scene.add(neonViolet);
+    // ───────────────────────── 작품 루트 ─────────────────────────
+    // artRoot: 캔 바닥이 y=0. 화면 모드에서는 가운데로 내리고, AR에서는 실제 탁자 위에 놓는다.
+    const artRoot = new THREE.Group();
+    artRoot.position.y = -CAN_HEIGHT / 2;
+    scene.add(artRoot);
 
-    const neonMagenta = new THREE.PointLight(0xe879f9, 0, 14);
-    neonMagenta.position.set(-2.5, -0.8, 2.2);
-    scene.add(neonMagenta);
+    const canGroup = new THREE.Group();   // 떠오르기/회전 애니메이션 대상
+    artRoot.add(canGroup);
 
-    // 1. 웰치스 스타일 퍼플 팝아트 라벨 텍스처
-    function createLabelTexture() {
-      const canvas = document.createElement('canvas');
-      canvas.width = 1024;
-      canvas.height = 512;
-      const ctx = canvas.getContext('2d');
+    const canBody = new THREE.Group();    // 가상 캔 본체(+뚜껑, 와이어프레임)
+    canGroup.add(canBody);
 
-      // 딥 퍼플 그라데이션 배경
-      const grad = ctx.createLinearGradient(0, 0, 0, 512);
-      grad.addColorStop(0, '#2e1065');
-      grad.addColorStop(0.5, '#4c1d95');
-      grad.addColorStop(1, '#2e1065');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1024, 512);
+    const neonViolet = new THREE.PointLight(0xa855f7, 0, 0);
+    neonViolet.position.set(2.5, CAN_HEIGHT * 0.9, 2.5);
+    const neonCyan = new THREE.PointLight(0x00f0ff, 0, 0);
+    neonCyan.position.set(-2.5, 0.2, 2.2);
+    artRoot.add(neonViolet, neonCyan);
 
-      // 상하 바이올렛/골드 포인트 밴드
-      ctx.fillStyle = '#7e22ce';
-      ctx.fillRect(0, 38, 1024, 92);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(0, 130, 1024, 8);
+    let canRadius = 0.7;
+    let canTop = CAN_HEIGHT;
+    const tabOpening = new THREE.Vector3(0, CAN_HEIGHT, 0.3);   // 개봉 탭(입구) 위치
+    let isArtMode = false;
+    let wireMats = [];
 
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(0, 374, 1024, 8);
-      ctx.fillStyle = '#9333ea';
-      ctx.fillRect(0, 382, 1024, 92);
+    // 터치 판정용 투명 원통 (파티클/링이 아닌 캔만 클릭되게)
+    const hitProxy = new THREE.Mesh(
+      new THREE.CylinderGeometry(1, 1, 1, 24),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    canGroup.add(hitProxy);
 
-      // 중앙 메인 타이포그래피
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 72px Arial Black, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('READYMADE 2.0', 512, 242);
+    // ───────────────────────── 텍스처 ─────────────────────────
+    const textureLoader = new THREE.TextureLoader();
 
-      ctx.fillStyle = '#facc15';
-      ctx.font = 'bold 26px Arial, sans-serif';
-      ctx.fillText('GRAPE SODA EDITION  ·  R. MUTT 1917 → 2026', 512, 292);
-
-      ctx.fillStyle = '#e9d5ff';
-      ctx.font = '20px Arial, sans-serif';
-      ctx.fillText('SPARKLING OBJECT · DIGITAL REBIRTH · AUGMENTED ART', 512, 338);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 24px Arial, sans-serif';
-      ctx.fillText('CONSUME · SPARKLE · DISCARD · REIMAGINE · ARTIFACT', 512, 92);
-      ctx.fillText('355ML GRAPE SODA · ORDINARY CAN TO DIGITAL ART', 512, 435);
-
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      return texture;
+    // can_label.jpg = welchs.jpg 사진을 원통 둘레에 맞게 펼친 라벨 (앞면이 u=0.5)
+    // 인쇄된 알루미늄: 은은한 금속감 + 코팅(클리어코트) 광택
+    const labelMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, metalness: 0.2, roughness: 0.38, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 0.55
+    });
+    textureLoader.load('./can_label.jpg', (tex) => applyLabel(tex, false), undefined, () => {
+      // 라벨 파일이 없으면 원본 사진을 앞면 위주로 잘라서 사용
+      textureLoader.load('./welchs.jpg', (tex) => applyLabel(tex, true));
+    });
+    function applyLabel(tex, isRawPhoto) {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      if (isRawPhoto) {
+        // 사진의 캔 영역(가로 28~72%, 세로 6~94%)만 앞쪽 반 바퀴에 매핑
+        tex.wrapS = THREE.ClampToEdgeWrapping;
+        tex.repeat.set(0.88, 0.888);
+        tex.offset.set(0.06, 0.057);
+      }
+      labelMat.map = tex;
+      labelMat.emissiveMap = tex;          // 아트 모드에서 라벨 자체가 은은하게 빛나도록
+      labelMat.emissive.set(0xffffff);
+      labelMat.emissiveIntensity = 0;
+      labelMat.needsUpdate = true;
     }
 
-    // 2. 캔 주변을 회전하는 퍼플 & 골드 네온 텍스트 링
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, metalness: 1.0, roughness: 0.3, side: THREE.DoubleSide });
+    const lidMat   = new THREE.MeshStandardMaterial({ color: 0xd6dade, metalness: 1.0, roughness: 0.34, side: THREE.DoubleSide });
+    const tabMat   = new THREE.MeshStandardMaterial({ color: 0xeef0f3, metalness: 1.0, roughness: 0.18 });
+    const scoreMat = new THREE.MeshStandardMaterial({ color: 0x8e949c, metalness: 1.0, roughness: 0.45 });
+    const holeMat  = new THREE.MeshStandardMaterial({ color: 0x07070a, metalness: 0.3, roughness: 0.8 });
+
+    function makeGlowSprite() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d');
+      const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grd.addColorStop(0, 'rgba(255,255,255,1)');
+      grd.addColorStop(0.25, 'rgba(232,210,255,0.9)');
+      grd.addColorStop(1, 'rgba(168,85,247,0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 64, 64);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+
     function createNeonRingTexture() {
       const canvas = document.createElement('canvas');
       canvas.width = 2048;
       canvas.height = 256;
       const ctx = canvas.getContext('2d');
-
-      ctx.clearRect(0, 0, 2048, 256);
-
-      ctx.fillStyle = '#c084fc';
-      ctx.fillRect(0, 26, 2048, 6);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(0, 224, 2048, 6);
-
+      ctx.fillStyle = '#c084fc'; ctx.fillRect(0, 26, 2048, 6);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(0, 224, 2048, 6);
       ctx.shadowColor = '#c084fc';
       ctx.shadowBlur = 24;
       ctx.fillStyle = '#ffffff';
-      ctx.font = '900 66px Arial Black, sans-serif';
+      ctx.font = '900 66px "Arial Black", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('★ READYMADE 2.0  ·  GRAPE SPARKLING ARTIFACT  ·  2026 ★', 1024, 152);
-
+      ctx.textBaseline = 'middle';
+      ctx.fillText('★ READYMADE 2.0  ·  AUGMENTED ARTIFACT  ·  2026 ★', 1024, 128);
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.wrapS = THREE.RepeatWrapping;
       return texture;
     }
 
-    const labelTexture = createLabelTexture();
+    // ───────────────────────── 네온 텍스트 링 ─────────────────────────
     const neonRingTexture = createNeonRingTexture();
-
-    const canGroup = new THREE.Group();
-    scene.add(canGroup);
-
-    let isArtMode = false;
-    let wireframeMesh = null;
-    let canTopY = 1.2;
-
-    const neonRingGeo = new THREE.CylinderGeometry(1.68, 1.68, 0.42, 64, 1, true);
     const neonRingMat = new THREE.MeshBasicMaterial({
-      map: neonRingTexture,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
+      map: neonRingTexture, transparent: true, opacity: 0, side: THREE.DoubleSide,
+      depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
     });
-    const neonRingMesh = new THREE.Mesh(neonRingGeo, neonRingMat);
+    const neonRingMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 96, 1, true), neonRingMat);
     neonRingMesh.rotation.z = 0.14;
     canGroup.add(neonRingMesh);
 
-    // 3. 개봉 탭에서 터져 나오는 보라빛 탄산 빛가루 파티클
-    const particleCount = 240;
+    function layoutRing() {
+      const r = canRadius * 1.9;
+      const h = CAN_HEIGHT * 0.17;
+      neonRingMesh.scale.set(r, h, r);
+      neonRingMesh.position.y = CAN_HEIGHT * 0.55;
+      // 링 둘레/높이 비율에 맞춰 글자가 늘어지지 않도록 반복 횟수 조정
+      const reps = Math.max(1, Math.round((2 * Math.PI * r / h) / 8));
+      neonRingTexture.repeat.x = reps;
+    }
+
+    // ───────────────────────── 빛가루 파티클 ─────────────────────────
+    const particleCount = 520;
     const particleGeo = new THREE.BufferGeometry();
     const positions = new Float32Array(particleCount * 3);
     const velocities = new Float32Array(particleCount * 3);
     const ages = new Float32Array(particleCount);
     const lifetimes = new Float32Array(particleCount);
 
-    function resetParticle(i, randomAge = false) {
+    // 속도 단위: 캔 높이 / 초
+    function resetParticle(i, { burst = false, randomAge = false } = {}) {
       const angle = Math.random() * Math.PI * 2;
-      const r = Math.random() * 0.28;
-      positions[i * 3] = Math.cos(angle) * r;
-      positions[i * 3 + 1] = canTopY;
-      positions[i * 3 + 2] = Math.sin(angle) * r;
+      const r = Math.random() * canRadius * 0.18;
+      positions[i * 3]     = tabOpening.x + Math.cos(angle) * r;
+      positions[i * 3 + 1] = tabOpening.y;
+      positions[i * 3 + 2] = tabOpening.z + Math.sin(angle) * r;
 
-      const spread = 0.012 + Math.random() * 0.024;
-      velocities[i * 3] = Math.cos(angle) * spread;
-      velocities[i * 3 + 1] = 0.032 + Math.random() * 0.038;
+      const spread = (burst ? 0.35 + Math.random() * 0.55 : 0.08 + Math.random() * 0.16) * CAN_HEIGHT;
+      const up     = (burst ? 0.9 + Math.random() * 1.1  : 0.6 + Math.random() * 0.7) * CAN_HEIGHT;
+      velocities[i * 3]     = Math.cos(angle) * spread;
+      velocities[i * 3 + 1] = up;
       velocities[i * 3 + 2] = Math.sin(angle) * spread;
 
-      lifetimes[i] = 45 + Math.random() * 55;
+      lifetimes[i] = 0.8 + Math.random() * 1.0;
       ages[i] = randomAge ? Math.random() * lifetimes[i] : 0;
     }
-
-    for (let i = 0; i < particleCount; i++) {
-      resetParticle(i, true);
-    }
+    for (let i = 0; i < particleCount; i++) resetParticle(i, { randomAge: true });
     particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    {
+      const pal = [0xe9d5ff, 0xc084fc, 0x67e8f9, 0xffffff, 0xf0abfc].map((h) => new THREE.Color(h));
+      const col = new Float32Array(particleCount * 3);
+      for (let i = 0; i < particleCount; i++) pal[i % pal.length].toArray(col, i * 3);
+      particleGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    }
 
+    const PARTICLE_SIZE = 0.11;
     const particleMat = new THREE.PointsMaterial({
-      color: 0xe879f9,
-      size: 0.09,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
+      map: makeGlowSprite(), color: 0xffffff, vertexColors: true, size: PARTICLE_SIZE, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
     });
     const particles = new THREE.Points(particleGeo, particleMat);
+    particles.frustumCulled = false;
     canGroup.add(particles);
 
-    const loader = new GLTFLoader();
-    loader.load(
-      './Untitled.glb',
-      (gltf) => {
-        const model = gltf.scene;
-        const box = new THREE.Box3().setFromObject(model);
-        const minY = box.min.y;
-        const maxY = box.max.y;
-        const height = maxY - minY || 1;
-        canTopY = maxY;
+    function burstParticles() {
+      for (let i = 0; i < particleCount; i++) resetParticle(i, { burst: true });
+    }
 
-        for (let i = 0; i < particleCount; i++) {
-          resetParticle(i, true);
-        }
+    // ───────────────────────── 뚜껑 (실제 캔 구조: 이중 시밍 테두리 → 카운터싱크 홈 → 패널 → 풀탭·리벳·입구) ─────────────────────────
+    const NECK = 0.80;   // 윗부분이 좁아지는 넥 비율 (뚜껑 반지름 / 몸통 반지름)
 
-        const meshes = [];
-        model.traverse((child) => {
-          if (child.isMesh) meshes.push(child);
-        });
+    function roundedRect(shape, x0, y0, x1, y1, rBack, rFront) {
+      // y0: 앞(입구 쪽, 음수), y1: 뒤
+      shape.moveTo(x0 + rFront, y0);
+      shape.lineTo(x1 - rFront, y0);
+      shape.quadraticCurveTo(x1, y0, x1, y0 + rFront);
+      shape.lineTo(x1, y1 - rBack);
+      shape.quadraticCurveTo(x1, y1, x1 - rBack, y1);
+      shape.lineTo(x0 + rBack, y1);
+      shape.quadraticCurveTo(x0, y1, x0, y1 - rBack);
+      shape.lineTo(x0, y0 + rFront);
+      shape.quadraticCurveTo(x0, y0, x0 + rFront, y0);
+    }
 
-        meshes.forEach((child) => {
-          const pos = child.geometry.attributes.position;
-          const uvs = new Float32Array(pos.count * 2);
-          for (let i = 0; i < pos.count; i++) {
-            const angle = Math.atan2(pos.getX(i), pos.getZ(i));
-            uvs[i * 2] = (angle / (Math.PI * 2)) + 0.5;
-            uvs[i * 2 + 1] = (pos.getY(i) - minY) / height;
-          }
-          child.geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    function buildLid(rt, top) {
+      const lid = new THREE.Group();
 
-          child.material = new THREE.MeshStandardMaterial({
-            map: labelTexture,
-            metalness: 0.78,
-            roughness: 0.22,
-          });
+      // 1) 뚜껑 단면을 회전시켜 만든 Lathe: 패널 → 홈 → 벽 → 말린 테두리
+      const prof = [
+        [0.00, -0.10], [0.76, -0.10], [0.80, -0.11], [0.83, -0.15], [0.86, -0.15],
+        [0.88, -0.11], [0.91,  0.02], [0.935, 0.075], [0.975, 0.09], [1.015, 0.065],
+        [1.035, 0.02], [1.03, -0.03], [1.0, -0.07]
+      ].map(([r, y]) => new THREE.Vector2(r * rt, top + y * rt));
+      const shell = new THREE.Mesh(new THREE.LatheGeometry(prof, 96), lidMat);
+      lid.add(shell);
 
-          const wireMat = new THREE.MeshBasicMaterial({
-            color: 0xd8b4fe,
-            wireframe: true,
-            transparent: true,
-            opacity: 0
-          });
-          wireframeMesh = new THREE.Mesh(child.geometry, wireMat);
-          wireframeMesh.scale.set(1.03, 1.01, 1.03);
-          canGroup.add(wireframeMesh);
-        });
+      const panelY = top - 0.10 * rt;
 
-        canGroup.add(model);
-      },
-      undefined,
-      (err) => {
-        console.error('GLB 로드 실패:', err);
-        document.getElementById('status-text').textContent = 'ERROR: ./Untitled.glb NOT FOUND';
+      // 2) 열린 입구 (마시고 버려진 캔) + 그 둘레의 스코어 라인
+      const opening = new THREE.Shape();
+      opening.absellipse(0, -0.50 * rt, 0.30 * rt, 0.22 * rt, 0, Math.PI * 2);
+      const score = new THREE.Shape();
+      score.absellipse(0, -0.50 * rt, 0.335 * rt, 0.255 * rt, 0, Math.PI * 2);
+      const scoreMesh = new THREE.Mesh(new THREE.ShapeGeometry(score, 48), scoreMat);
+      const holeMesh = new THREE.Mesh(new THREE.ShapeGeometry(opening, 48), holeMat);
+      [scoreMesh, holeMesh].forEach((m, i) => {
+        m.rotation.x = -Math.PI / 2;          // shape의 -y → +z(정면)
+        m.position.y = panelY + (i + 1) * 0.008 * rt;
+        lid.add(m);
+      });
+
+      // 3) 풀탭: 코는 입구 위, 손가락 고리는 뒤쪽
+      const tabShape = new THREE.Shape();
+      roundedRect(tabShape, -0.22 * rt, -0.30 * rt, 0.22 * rt, 0.56 * rt, 0.2 * rt, 0.1 * rt);
+      const finger = new THREE.Path();
+      finger.absellipse(0, 0.33 * rt, 0.14 * rt, 0.12 * rt, 0, Math.PI * 2, true);
+      tabShape.holes.push(finger);
+      const tabGeo = new THREE.ExtrudeGeometry(tabShape, {
+        depth: 0.02 * rt, bevelEnabled: true, bevelThickness: 0.012 * rt, bevelSize: 0.012 * rt, bevelSegments: 2, curveSegments: 24
+      });
+      const tab = new THREE.Mesh(tabGeo, tabMat);
+      tab.rotation.x = -Math.PI / 2;
+      tab.position.y = panelY + 0.03 * rt;
+      lid.add(tab);
+
+      // 4) 리벳
+      const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * rt, 0.08 * rt, 0.05 * rt, 24), tabMat);
+      rivet.position.y = panelY + 0.05 * rt;
+      lid.add(rivet);
+
+      tabOpening.set(0, panelY + 0.02 * rt, 0.5 * rt);
+      return lid;
+    }
+
+    // ───────────────────────── 바닥 (실제 캔처럼 받침 링 + 안쪽으로 오목한 돔) ─────────────────────────
+    function buildBottom(rb) {
+      const prof = [
+        [0.0, 0.30], [0.25, 0.29], [0.55, 0.24], [0.76, 0.14], [0.85, 0.05],
+        [0.90, 0.005], [0.96, 0.0], [1.0, 0.02], [1.01, 0.06]
+      ].map(([r, y]) => new THREE.Vector2(r * rb, y * rb));
+      return new THREE.Mesh(new THREE.LatheGeometry(prof, 96), lidMat);
+    }
+
+    // ───────────────────────── GLB 로드 ─────────────────────────
+    // 원통 좌표로 UV를 다시 계산 + 이음매(seam) 깨짐 보정 + 옆면/윗·아랫면 재질 분리
+    const BASE = 0.84;   // 밑동 반지름 / 몸통 반지름
+    let bodyRLocal = 1;
+    const BASE_R_LOCAL = () => bodyRLocal * BASE;
+    function prepareCanGeometry(srcGeo, minY, height) {
+      srcGeo.computeBoundingBox();
+      bodyRLocal = Math.max(srcGeo.boundingBox.max.x, srcGeo.boundingBox.max.z);
+      let geo = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
+      const pos = geo.attributes.position;
+      const triCount = pos.count / 3;
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+      const n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+
+      const sideTris = [], capTris = [];
+      for (let t = 0; t < triCount; t++) {
+        a.fromBufferAttribute(pos, t * 3); b.fromBufferAttribute(pos, t * 3 + 1); c.fromBufferAttribute(pos, t * 3 + 2);
+        n.crossVectors(e1.subVectors(b, a), e2.subVectors(c, a)).normalize();
+        // 윗면·아랫면 원판은 버리고 실제 캔 구조(뚜껑 / 오목한 바닥)로 따로 만든다
+        if (Math.abs(n.y) > 0.7) continue;
+        sideTris.push(t);
       }
-    );
 
-    const arBtn = document.getElementById('ar-btn');
-    const videoEl = document.getElementById('cam-video');
-    let camStream = null;
-    let isArCamOn = false;
+      const order = [...sideTris, ...capTris];
+      const out = new THREE.BufferGeometry();
+      const P = new Float32Array(order.length * 9);
+      const N = geo.attributes.normal ? new Float32Array(order.length * 9) : null;
+      const UV = new Float32Array(order.length * 6);
+      order.forEach((t, k) => {
+        const us = [];
+        for (let v = 0; v < 3; v++) {
+          const src = t * 3 + v, dst = k * 3 + v;
+          let x = pos.getX(src), y = pos.getY(src), z = pos.getZ(src);
+          let nx = N ? geo.attributes.normal.getX(src) : 0, ny = N ? geo.attributes.normal.getY(src) : 0, nz = N ? geo.attributes.normal.getZ(src) : 0;
+          // 실제 캔 실루엣: 위는 넥(어깨), 아래는 안쪽으로 말려 들어가는 밑동
+          const maxY = minY + height;
+          const rr = Math.hypot(x, z) || 1;
+          nx = x / rr; nz = z / rr; ny = 0;                 // 옆면 법선은 원통 방사 방향으로 깔끔하게
+          if (maxY - y < height * 0.002) {                  // 맨 위 링 → 넥
+            x *= NECK; z *= NECK;
+            nx *= 0.86; nz *= 0.86; ny = 0.5;
+          } else if (maxY - y < height * 0.08) {            // 어깨 시작
+            y = maxY - height * 0.10;
+            nx *= 0.97; nz *= 0.97; ny = 0.24;
+          } else if (y - minY < height * 0.012) {           // 맨 아래 링들 → 좁은 밑동
+            x = (x / rr) * BASE_R_LOCAL(rr); z = (z / rr) * BASE_R_LOCAL(rr);
+            y = minY + height * 0.004;
+            nx *= 0.6; nz *= 0.6; ny = -0.8;
+          } else if (y - minY < height * 0.06) {            // 밑동 경사 시작
+            y = minY + height * 0.075;
+            nx *= 0.95; nz *= 0.95; ny = -0.3;
+          }
+          P.set([x, y, z], dst * 3);
+          if (N) N.set([nx, ny, nz], dst * 3);
+          us.push(0.5 + Math.atan2(x, z) / (Math.PI * 2));   // 정면(+z)이 u=0.5
+          UV[dst * 2 + 1] = (y - minY) / height;
+        }
+        // 뒤쪽 이음매를 가로지르는 삼각형은 u가 0↔1로 튀므로 한쪽을 +1 (RepeatWrapping으로 이어짐)
+        const maxU = Math.max(...us), minU = Math.min(...us);
+        for (let v = 0; v < 3; v++) {
+          let u = us[v];
+          if (maxU - minU > 0.5 && u < 0.5) u += 1;
+          UV[(k * 3 + v) * 2] = u;
+        }
+      });
+      out.setAttribute('position', new THREE.BufferAttribute(P, 3));
+      out.setAttribute('uv', new THREE.BufferAttribute(UV, 2));
+      if (N) out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); else out.computeVertexNormals();
+      out.addGroup(0, sideTris.length * 3, 0);
+      geo.dispose();
+      return out;
+    }
 
-    arBtn.addEventListener('click', async () => {
-      if (!isArCamOn) {
-        try {
-          camStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' } },
-            audio: false
-          });
-          videoEl.srcObject = camStream;
-          videoEl.style.display = 'block';
-          scene.background = null;
-          isArCamOn = true;
-          arBtn.textContent = 'AR CAM: ON';
-          arBtn.classList.add('active');
-        } catch (err) {
-          console.error('카메라 접근 실패:', err);
-          alert('카메라 권한을 허용하거나 HTTPS/카메라 연결 상태를 확인해 주세요.');
-        }
-      } else {
-        if (camStream) {
-          camStream.getTracks().forEach((t) => t.stop());
-          camStream = null;
-        }
-        videoEl.style.display = 'none';
-        scene.background = new THREE.Color(0x090612);
-        isArCamOn = false;
-        arBtn.textContent = 'AR CAM: OFF';
-        arBtn.classList.remove('active');
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+    const loader = new GLTFLoader();
+    loader.setDRACOLoader(dracoLoader);   // Draco 압축된 glb도 그대로 로드 가능
+
+    loader.load('./Untitled.glb', (gltf) => {
+      const model = gltf.scene;
+
+      // 1) Blender 단위(높이 약 22.6)를 화면용 높이 2.4로 정규화, 바닥을 y=0에 맞춤
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const s = CAN_HEIGHT / (size.y || 1);
+      const center = box.getCenter(new THREE.Vector3());
+      model.scale.setScalar(s);
+      model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+
+      canRadius = (Math.max(size.x, size.z) / 2) * s;
+      canTop = CAN_HEIGHT;
+
+      const meshes = [];
+      model.traverse((child) => { if (child.isMesh) meshes.push(child); });   // 먼저 모아두고 (순회 중 자식 추가 방지)
+      meshes.forEach((child) => {
+        // 지오메트리 로컬 좌표 기준 높이 범위
+        child.geometry.computeBoundingBox();
+        const gb = child.geometry.boundingBox;
+        child.geometry = prepareCanGeometry(child.geometry, gb.min.y, (gb.max.y - gb.min.y) || 1);
+        child.material = [labelMat, metalMat];
+
+        const wireMat = new THREE.MeshBasicMaterial({
+          color: 0x00f0ff, wireframe: true, transparent: true, opacity: 0, depthWrite: false, toneMapped: false
+        });
+        wireMats.push(wireMat);
+        const wire = new THREE.Mesh(child.geometry, wireMat);
+        wire.scale.set(1.04, 1.015, 1.04);
+        child.add(wire);   // 캔과 같은 변환을 따라가도록 자식으로
+      });
+
+      canBody.add(model);
+      canBody.add(buildLid(canRadius * NECK, canTop));
+      canBody.add(buildBottom(canRadius * BASE));
+      layoutFX();
+
+      hitProxy.scale.set(canRadius * 1.25, CAN_HEIGHT * 1.1, canRadius * 1.25);
+      hitProxy.position.y = CAN_HEIGHT / 2;
+      layoutRing();
+      for (let i = 0; i < particleCount; i++) resetParticle(i, { randomAge: true });
+
+      $('loading').classList.add('hide');
+    }, undefined, (err) => {
+      console.error('GLB 로드 실패:', err);
+      $('loading').classList.add('hide');
+      statusText.textContent = location.protocol === 'file:'
+        ? 'ERROR: 로컬 서버(Live Server 등)나 HTTPS 주소로 열어야 합니다'
+        : 'ERROR: ./Untitled.glb NOT FOUND';
+    });
+
+    // ───────────────────────── 추가 효과들 ─────────────────────────
+    const fxGroup = new THREE.Group();     // 바닥·궤도 효과 (캔이 떠올라도 제자리)
+    artRoot.add(fxGroup);
+    let fx = 0;                            // 0 → 1 아트 모드 페이드
+    const glowSprite = particleMat.map;
+
+    function canvasTex(w, h, draw) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      draw(c.getContext('2d'), w, h);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+    const addMat = (o = {}) => new THREE.MeshBasicMaterial({
+      transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+      toneMapped: false, side: THREE.DoubleSide, ...o
+    });
+
+    // (1) 보조 텍스트 링 2개 + 점선 링
+    function textBand(text, color, glow) {
+      const t = canvasTex(2048, 128, (g, w, h) => {
+        g.shadowColor = glow; g.shadowBlur = 18; g.fillStyle = color;
+        g.font = '800 54px "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(text, w / 2, h / 2);
+      });
+      t.wrapS = THREE.RepeatWrapping;
+      return t;
+    }
+    const dashTex = canvasTex(1024, 32, (g, w) => {
+      g.shadowColor = '#00f0ff'; g.shadowBlur = 8; g.fillStyle = '#9ff6ff';
+      for (let x = 0; x < w; x += 32) g.fillRect(x, 12, 18, 8);
+    });
+    dashTex.wrapS = THREE.RepeatWrapping;
+
+    const extraRings = [
+      { tex: textBand('DISCARDED  →  REIMAGINED  ·  OBJET TROUVÉ  ·', '#a5f3fc', '#06b6d4'), r: 2.35, h: 0.11, y: 0.86, tiltX: 0.32, tiltZ: -0.2, speed: 0.7, op: 0.85 },
+      { tex: textBand('·  ART IS WHAT YOU TOUCH  ·  2026  ·', '#f5d0fe', '#d946ef'), r: 2.1, h: 0.1, y: 0.22, tiltX: -0.22, tiltZ: 0.18, speed: -0.9, op: 0.8 },
+      { tex: dashTex, r: 2.7, h: 0.025, y: 0.5, tiltX: 0.0, tiltZ: 0.5, speed: 1.6, op: 0.9 },
+    ].map((c) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 96, 1, true), addMat({ map: c.tex }));
+      const pivot = new THREE.Group();
+      pivot.rotation.set(c.tiltX, 0, c.tiltZ);
+      pivot.add(m);
+      canGroup.add(pivot);
+      return { ...c, mesh: m, pivot };
+    });
+
+    // (2) 바닥 홀로그램 원판
+    const holoTex = canvasTex(1024, 1024, (g, w) => {
+      const c = w / 2;
+      g.translate(c, c);
+      g.shadowColor = '#38bdf8'; g.shadowBlur = 14;
+      [[0.97, 4, '#38bdf8'], [0.82, 2, '#c084fc'], [0.62, 3, '#38bdf8'], [0.44, 1.5, '#e9d5ff']].forEach(([r, lw, col]) => {
+        g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.arc(0, 0, r * c, 0, Math.PI * 2); g.stroke();
+      });
+      g.strokeStyle = '#7dd3fc'; g.lineWidth = 3;
+      for (let i = 0; i < 120; i++) {
+        const a = (i / 120) * Math.PI * 2, l = i % 10 === 0 ? 0.08 : 0.035;
+        g.beginPath(); g.moveTo(Math.cos(a) * 0.97 * c, Math.sin(a) * 0.97 * c);
+        g.lineTo(Math.cos(a) * (0.97 - l) * c, Math.sin(a) * (0.97 - l) * c); g.stroke();
+      }
+      g.strokeStyle = '#f0abfc'; g.lineWidth = 10;
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(0, 0, 0.72 * c, i * 2.1, i * 2.1 + 1.1); g.stroke(); }
+      const grd = g.createRadialGradient(0, 0, 0, 0, 0, 0.6 * c);
+      grd.addColorStop(0, 'rgba(168,85,247,0.25)'); grd.addColorStop(1, 'rgba(168,85,247,0)');
+      g.fillStyle = grd; g.beginPath(); g.arc(0, 0, 0.6 * c, 0, Math.PI * 2); g.fill();
+    });
+    const holoFloor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), addMat({ map: holoTex }));
+    holoFloor.rotation.x = -Math.PI / 2;
+    holoFloor.position.y = 0.004;
+    fxGroup.add(holoFloor);
+
+    // (3) 충격파 링 (터치할 때 + 주기적으로)
+    const shockTex = canvasTex(256, 256, (g, w) => {
+      const grd = g.createRadialGradient(w / 2, w / 2, w * 0.36, w / 2, w / 2, w / 2);
+      grd.addColorStop(0, 'rgba(255,255,255,0)'); grd.addColorStop(0.7, 'rgba(216,180,254,1)'); grd.addColorStop(1, 'rgba(56,189,248,0)');
+      g.fillStyle = grd; g.fillRect(0, 0, w, w);
+    });
+    const shocks = Array.from({ length: 6 }, () => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), addMat({ map: shockTex }));
+      m.rotation.x = -Math.PI / 2; m.visible = false;
+      fxGroup.add(m);
+      return { m, age: 99, y: 0, life: 1.3 };
+    });
+    let shockIdx = 0;
+    function triggerShock(y, life = 1.3) {
+      const s = shocks[shockIdx++ % shocks.length];
+      s.age = 0; s.y = y; s.life = life; s.m.visible = true;
+    }
+
+    // (4) 탄산 버블 (스파클링 소다)
+    const BUB = 160;
+    const bubbleTex = canvasTex(64, 64, (g) => {
+      g.strokeStyle = 'rgba(240,220,255,0.95)'; g.lineWidth = 4;
+      g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(23, 22, 6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(192,132,252,0.18)'; g.beginPath(); g.arc(32, 32, 25, 0, Math.PI * 2); g.fill();
+    });
+    const bubGeo = new THREE.BufferGeometry();
+    const bubPos = new Float32Array(BUB * 3);
+    const bub = Array.from({ length: BUB }, () => ({}));
+    function resetBubble(b, randomY) {
+      b.a = Math.random() * Math.PI * 2;
+      b.r = 1.15 + Math.random() * 1.3;            // × canRadius
+      b.y = randomY ? Math.random() * CAN_HEIGHT * 1.7 : -Math.random() * 0.3;
+      b.v = (0.25 + Math.random() * 0.45) * CAN_HEIGHT;
+      b.w = (Math.random() - 0.5) * 1.4;           // 회전 속도
+      b.p = Math.random() * 10;
+    }
+    bub.forEach((b) => resetBubble(b, true));
+    bubGeo.setAttribute('position', new THREE.BufferAttribute(bubPos, 3));
+    const bubMat = new THREE.PointsMaterial({ map: bubbleTex, size: 0.13, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+    const bubbles = new THREE.Points(bubGeo, bubMat);
+    bubbles.frustumCulled = false;
+    fxGroup.add(bubbles);
+
+    // (5) 궤도를 도는 빛 혜성 3개 (꼬리 포함)
+    const TRAIL = 56;
+    const comets = [
+      { r: 2.2, tilt: 0.55, rot: 0.0, speed: 1.6, color: new THREE.Color(0x67e8f9) },
+      { r: 1.9, tilt: -0.75, rot: 2.1, speed: -1.25, color: new THREE.Color(0xf0abfc) },
+      { r: 2.5, tilt: 0.2, rot: 4.2, speed: 1.0, color: new THREE.Color(0xffffff) },
+    ];
+    const cometGeo = new THREE.BufferGeometry();
+    const cometPos = new Float32Array(comets.length * TRAIL * 3);
+    const cometCol = new Float32Array(comets.length * TRAIL * 3);
+    comets.forEach((c, ci) => {
+      for (let k = 0; k < TRAIL; k++) {
+        const f = Math.pow(1 - k / TRAIL, 1.6);
+        cometCol.set([c.color.r * f, c.color.g * f, c.color.b * f], (ci * TRAIL + k) * 3);
       }
     });
+    cometGeo.setAttribute('position', new THREE.BufferAttribute(cometPos, 3));
+    cometGeo.setAttribute('color', new THREE.BufferAttribute(cometCol, 3));
+    const cometMat = new THREE.PointsMaterial({
+      map: glowSprite, size: 0.16, vertexColors: true, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    });
+    const cometPts = new THREE.Points(cometGeo, cometMat);
+    cometPts.frustumCulled = false;
+    fxGroup.add(cometPts);
+    const _cv = new THREE.Vector3(), _ce = new THREE.Euler();
+    function cometPoint(c, time, out) {
+      const a = time * c.speed;
+      out.set(Math.cos(a) * c.r * canRadius, 0, Math.sin(a) * c.r * canRadius);
+      _ce.set(c.tilt, c.rot, 0);
+      return out.applyEuler(_ce);
+    }
+
+    // (6) 가장자리 프레넬 글로우 + 입구에서 솟는 빛기둥
+    const rimMat = new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(0xa855f7) }, uOpacity: { value: 0 } },
+      vertexShader: `varying vec3 vN; varying vec3 vV;
+        void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uOpacity; varying vec3 vN; varying vec3 vV;
+        void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2); gl_FragColor = vec4(uColor, f * uOpacity); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
+    });
+    const rimGlow = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 64, 1, true), rimMat);
+    canGroup.add(rimGlow);
+
+    const beamMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+      fragmentShader: `uniform float uTime; uniform float uOpacity; varying vec2 vUv;
+        void main(){
+          float fade = pow(1.0 - vUv.y, 1.6) * smoothstep(0.0, 0.08, vUv.y);
+          float stripes = 0.65 + 0.35 * sin(vUv.y * 46.0 - uTime * 7.0);
+          float edge = 0.55 + 0.45 * sin(vUv.x * 6.2832 * 6.0 + uTime * 2.0);
+          vec3 col = mix(vec3(0.66,0.33,0.97), vec3(0.0,0.94,1.0), vUv.y);
+          gl_FragColor = vec4(col, fade * stripes * edge * uOpacity);
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false
+    });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.18, 1, 48, 1, true), beamMat);   // 아래(입구)는 좁고 위로 퍼짐
+    canGroup.add(beam);
+
+    function layoutFX() {
+      const R = canRadius;
+      extraRings.forEach((c) => {
+        c.mesh.scale.set(c.r * R, c.h * CAN_HEIGHT, c.r * R);
+        c.pivot.position.y = c.y * CAN_HEIGHT;
+        c.tex.repeat.x = Math.max(1, Math.round((2 * Math.PI * c.r * R) / (c.h * CAN_HEIGHT) / 16));
+      });
+      holoFloor.scale.setScalar(R * 6.2);
+      rimGlow.scale.set(R * 1.07, CAN_HEIGHT * 1.02, R * 1.07);
+      rimGlow.position.y = CAN_HEIGHT / 2;
+      const bh = CAN_HEIGHT * 1.15;
+      beam.scale.set(R * 0.5, bh, R * 0.5);
+      beam.position.set(tabOpening.x, tabOpening.y + bh / 2, tabOpening.z);
+    }
+    layoutFX();
+
+    let pulseTimer = 0;
+    function updateFX(dt, t, k) {
+      fx += ((isArtMode ? 1 : 0) - fx) * k;
+      const on = fx > 0.004;
+      const sc = worldScale;
+
+      extraRings.forEach((c) => {
+        c.mesh.material.opacity = fx * c.op;
+        c.mesh.visible = on;
+        c.mesh.rotation.y += c.speed * dt;
+      });
+
+      holoFloor.visible = on;
+      holoFloor.material.opacity = fx * (0.5 + 0.15 * Math.sin(t * 3));
+      holoFloor.rotation.z += 0.35 * dt;
+
+      // 주기적 충격파
+      if (isArtMode) {
+        pulseTimer -= dt;
+        if (pulseTimer <= 0) { triggerShock(0.01, 1.6); pulseTimer = 1.4; }
+      }
+      shocks.forEach((s) => {
+        if (s.age > s.life) { s.m.visible = false; return; }
+        s.age += dt;
+        const p = s.age / s.life;
+        s.m.position.y = s.y + canGroup.position.y * (s.y > 0.05 ? 1 : 0);
+        s.m.scale.setScalar(canRadius * (1.6 + p * 7.5));
+        s.m.material.opacity = Math.pow(1 - p, 1.8) * 0.95;
+      });
+
+      // 버블
+      bubbles.visible = on;
+      bubMat.opacity = fx * 0.85;
+      bubMat.size = 0.13 * sc;
+      if (on) {
+        bub.forEach((b, i) => {
+          b.y += b.v * dt;
+          b.a += b.w * dt;
+          if (b.y > CAN_HEIGHT * 1.7) resetBubble(b, false);
+          const rr = b.r * canRadius + Math.sin(t * 2 + b.p) * 0.06;
+          bubPos[i * 3] = Math.cos(b.a) * rr;
+          bubPos[i * 3 + 1] = b.y;
+          bubPos[i * 3 + 2] = Math.sin(b.a) * rr;
+        });
+        bubGeo.attributes.position.needsUpdate = true;
+      }
+
+      // 혜성
+      cometPts.visible = on;
+      cometMat.opacity = fx;
+      cometMat.size = 0.16 * sc;
+      if (on) {
+        comets.forEach((c, ci) => {
+          for (let kk = 0; kk < TRAIL; kk++) {
+            cometPoint(c, t - kk * 0.012, _cv);
+            cometPos.set([_cv.x, _cv.y + CAN_HEIGHT * 0.5 + canGroup.position.y, _cv.z], (ci * TRAIL + kk) * 3);
+          }
+        });
+        cometGeo.attributes.position.needsUpdate = true;
+      }
+
+      // 림 글로우 (보라 ↔ 청록 색 순환), 빛기둥, 라벨 발광
+      rimGlow.visible = on;
+      rimMat.uniforms.uOpacity.value = fx * (0.4 + 0.12 * Math.sin(t * 4));
+      rimMat.uniforms.uColor.value.setHSL(0.78 - 0.25 * (0.5 + 0.5 * Math.sin(t * 0.8)), 0.9, 0.6);
+      beam.visible = on;
+      beamMat.uniforms.uTime.value = t;
+      beamMat.uniforms.uOpacity.value = fx * 0.32;
+      labelMat.emissiveIntensity = fx * (0.04 + 0.02 * Math.sin(t * 3));
+
+      // 네온 조명이 캔 주위를 돈다
+      const la = t * 1.3;
+      neonViolet.position.set(Math.cos(la) * 2.5, CAN_HEIGHT * 0.9, Math.sin(la) * 2.5);
+      neonCyan.position.set(Math.cos(la + Math.PI) * 2.5, 0.2, Math.sin(la + Math.PI) * 2.5);
+
+      bloom.strength = 0.1 + 0.32 * fx;
+    }
+
+    // 블룸(빛 번짐) 후처리 — 화면 모드에서만 (WebXR/카메라 배경에서는 일반 렌더)
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.1, 0.35, 0.9);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+
+    // ───────────────────────── 아트 모드 전환 ─────────────────────────
+    function setArtMode(on) {
+      isArtMode = on;
+      if (on) {
+        burstParticles();
+        triggerShock(0.01, 1.2);
+        triggerShock(CAN_HEIGHT * 0.5, 1.0);
+        triggerShock(CAN_HEIGHT, 0.9);
+        pulseTimer = 0.8;
+      }
+      statusText.textContent = on ? 'STATE: AUGMENTED ARTIFACT (REIMAGINED)' : 'STATE: ORDINARY DISCARDED OBJECT';
+      caption.classList.toggle('active', on);
+    }
 
     const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
-    let downPos = { x: 0, y: 0 };
-
-    window.addEventListener('pointerdown', (e) => {
-      downPos = { x: e.clientX, y: e.clientY };
-    });
-
-    window.addEventListener('pointerup', (e) => {
-      if (e.target === arBtn) return;
-      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-      if (dist > 8) return;
-
-      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
-
-      const intersects = raycaster.intersectObjects(canGroup.children, true);
-      if (intersects.length > 0) {
-        isArtMode = !isArtMode;
-        if (isArtMode) {
-          for (let i = 0; i < particleCount; i++) resetParticle(i, true);
-        }
-        document.getElementById('status-text').textContent = isArtMode
-          ? 'STATE: AUGMENTED GRAPE ARTIFACT (ACTIVE)'
-          : 'STATE: ORDINARY GRAPE SODA CAN';
-        document.getElementById('artifact-caption').classList.toggle('active', isArtMode);
-      }
-    });
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    const clock = new THREE.Clock();
-
-    function animate() {
-      requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
-
-      const targetNeon = isArtMode ? 6.5 : 0.0;
-      neonViolet.intensity += (targetNeon - neonViolet.intensity) * 0.08;
-      neonMagenta.intensity += (targetNeon * 0.85 - neonMagenta.intensity) * 0.08;
-
-      const targetWireOpacity = isArtMode ? 0.24 : 0.0;
-      if (wireframeMesh) {
-        wireframeMesh.material.opacity += (targetWireOpacity - wireframeMesh.material.opacity) * 0.08;
-      }
-
-      const targetRingOpacity = isArtMode ? 0.92 : 0.0;
-      neonRingMat.opacity += (targetRingOpacity - neonRingMat.opacity) * 0.08;
-      neonRingMesh.rotation.y -= 0.018;
-
-      const targetParticleOpacity = isArtMode ? 0.92 : 0.0;
-      particleMat.opacity += (targetParticleOpacity - particleMat.opacity) * 0.08;
-
-      if (isArtMode) {
-        canGroup.rotation.y += 0.01;
-        canGroup.position.y = Math.sin(t * 2.2) * 0.14;
-      } else {
-        canGroup.position.y += (0 - canGroup.position.y) * 0.08;
-      }
-
-      const posArr = particleGeo.attributes.position.array;
-      for (let i = 0; i < particleCount; i++) {
-        ages[i] += 1;
-        if (ages[i] >= lifetimes[i]) {
-          resetParticle(i, false);
-        } else {
-          posArr[i * 3] += velocities[i * 3];
-          posArr[i * 3 + 1] += velocities[i * 3 + 1];
-          posArr[i * 3 + 2] += velocities[i * 3 + 2];
-          velocities[i * 3 + 1] *= 0.985;
-        }
-      }
-      particleGeo.attributes.position.needsUpdate = true;
-
-      controls.update();
-      renderer.render(scene, camera);
+    function hitsCan() {
+      return raycaster.intersectObject(hitProxy, false).length > 0;
     }
-    animate();
+
+    // 화면(비 XR) 모드: 탭/클릭 (드래그와 구분)
+    const pointer = new THREE.Vector2();
+    let downPos = null;
+    renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (arMode || !downPos) return;
+      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      downPos = null;
+      if (dist > 8) return;
+      pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      if (hitsCan()) setArtMode(!isArtMode);
+    });
+
+    // ───────────────────────── 실물 캔 인식 AR (MindAR 이미지 트래킹) ─────────────────────────
+    // 흐름: 휴대폰으로 주소 접속 → AR 카메라 시작 → 웰치스 캔 정면을 비춤 → 캔을 인식하면 실물 캔에 효과가 붙는다
+    const MINDAR_CORE  = `https://cdn.jsdelivr.net/npm/mind-ar@${MINDAR_VER}/dist/mindar-image.prod.js`;
+    const MINDAR_THREE = `https://cdn.jsdelivr.net/npm/mind-ar@${MINDAR_VER}/dist/mindar-image-three.prod.js`;
+    const TARGET_CACHE_KEY = 'readymade-target-v1';
+
+    let arMode = false;
+    let arBusy = false;
+    let mindar = null;
+    let arFound = false;
+    let virtualCanVisible = false;
+    const occluderMats = [labelMat, metalMat, lidMat, tabMat, scoreMat, holeMat];
+
+    const bufToB64 = (buf) => {
+      const bytes = new Uint8Array(buf); let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(bin);
+    };
+    const b64ToBuf = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const loadImage = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+
+    // 인식용 타깃 데이터(.mind) 준비: targets.mind 파일 → 이 기기에 저장된 것 → 즉석 학습 순서
+    async function getTargetSrc() {
+      try {
+        const r = await fetch('./targets.mind', { cache: 'no-store' });
+        if (r.ok) {
+          const buf = await r.arrayBuffer();
+          if (buf.byteLength > 1000) return URL.createObjectURL(new Blob([buf]));
+        }
+      } catch (e) { /* 파일 없음 */ }
+
+      try {
+        const cached = localStorage.getItem(TARGET_CACHE_KEY);
+        if (cached) return URL.createObjectURL(new Blob([b64ToBuf(cached)]));
+      } catch (e) { /* 저장소 사용 불가 */ }
+
+      guide.textContent = '웰치스 캔 이미지 학습 중… (처음 한 번만, 몇 초 걸려요)';
+      const { Compiler } = await import(MINDAR_CORE);
+      const img = await loadImage('./target.jpg');
+      const compiler = new Compiler();
+      await compiler.compileImageTargets([img], (p) => {
+        guide.textContent = `웰치스 캔 이미지 학습 중… ${Math.round(p)}%`;
+      });
+      const buf = await compiler.exportData();
+      try { localStorage.setItem(TARGET_CACHE_KEY, bufToB64(buf)); } catch (e) { /* 용량 부족 등 */ }
+      return URL.createObjectURL(new Blob([buf]));
+    }
+
+    // AR에서 가상 캔은 '보이지 않는 가림막'이 된다 → 실물 캔 뒤로 도는 링·혜성이 실제로 캔 뒤에 숨는다
+    function setVirtualCan(visible) {
+      virtualCanVisible = visible;
+      const occlude = arMode && !visible;
+      occluderMats.forEach((m) => { m.colorWrite = !occlude; m.needsUpdate = true; });
+      skinBtn.textContent = visible ? '가상 캔: 보이기' : '가상 캔: 숨김 (실물)';
+    }
+    skinBtn.addEventListener('click', () => setVirtualCan(!virtualCanVisible));
+
+    async function startAR() {
+      arBusy = true;
+      arBtn.textContent = '준비 중…';
+      try {
+        const targetSrc = await getTargetSrc();
+        guide.textContent = '카메라를 여는 중…';
+        const { MindARThree } = await import(MINDAR_THREE);
+
+        arContainer.style.display = 'block';
+        mindar = new MindARThree({
+          container: arContainer,
+          imageTargetSrc: targetSrc,
+          uiLoading: 'no', uiScanning: 'no', uiError: 'no',
+          filterMinCF: 0.0001, filterBeta: 10,      // 떨림 줄이기
+          missTolerance: 10, warmupTolerance: 3
+        });
+        const { renderer: arRenderer, scene: arScene } = mindar;
+        arRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+        arRenderer.toneMappingExposure = 1.0;
+        arRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        const arPmrem = new THREE.PMREMGenerator(arRenderer);
+        arScene.environment = arPmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        arScene.add(new THREE.AmbientLight(0xffffff, 0.8));
+        const arKey = new THREE.DirectionalLight(0xffffff, 1.6);
+        arKey.position.set(0, 1, 1);
+        arScene.add(arKey);
+
+        // 타깃 이미지(가로=1) 좌표계에 실물 캔 크기·위치로 맞춤: 몸통 지름 맞추고, 바닥 정렬, 캔 축은 사진 면 뒤쪽
+        const anchor = mindar.addAnchor(0);
+        const s = TARGET_BODY_D / (2 * canRadius);
+        artRoot.scale.setScalar(s);
+        artRoot.position.set(0, -TARGET_ASPECT / 2, -TARGET_BODY_D / 2);
+        artRoot.rotation.set(0, 0, 0);
+        anchor.group.add(artRoot);
+
+        anchor.onTargetFound = () => {
+          arFound = true;
+          guide.textContent = '캔 인식됨 ✨ 화면 속 캔을 탭하면 다시 터집니다';
+          if (!isArtMode) setArtMode(true);
+          else { burstParticles(); triggerShock(0.01, 1.2); }
+        };
+        anchor.onTargetLost = () => {
+          arFound = false;
+          guide.textContent = '웰치스 캔 정면(로고)을 화면 가운데에 비춰 주세요';
+        };
+
+        await mindar.start();
+
+        arMode = true;
+        canGroup.position.y = 0;
+        spin = 0;
+        setVirtualCan(false);
+        renderer.setAnimationLoop(null);
+        renderer.domElement.style.display = 'none';
+        arRenderer.setAnimationLoop(() => frame(arRenderer, arScene, mindar.camera));
+
+        arBtn.textContent = 'AR 종료';
+        arBtn.classList.add('active');
+        skinBtn.hidden = false;
+        guide.textContent = '웰치스 캔 정면(로고)을 화면 가운데에 비춰 주세요';
+      } catch (err) {
+        console.error('AR 시작 실패:', err);
+        await stopAR();
+        guide.textContent = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+          ? 'AR을 시작하지 못했어요. 카메라 권한을 허용했는지 확인해 주세요'
+          : '휴대폰에서는 HTTPS 주소로 접속해야 카메라가 켜집니다';
+      } finally {
+        arBusy = false;
+        if (!arMode) arBtn.textContent = '📷 AR 카메라 시작';
+      }
+    }
+
+    async function stopAR() {
+      if (mindar) {
+        try { mindar.renderer.setAnimationLoop(null); } catch (e) {}
+        try { await mindar.stop(); } catch (e) {}
+        try { mindar.renderer.dispose(); } catch (e) {}
+        mindar = null;
+      }
+      arContainer.innerHTML = '';
+      arContainer.style.display = 'none';
+      arMode = false;
+      arFound = false;
+
+      scene.add(artRoot);
+      artRoot.scale.setScalar(1);
+      artRoot.position.set(0, -CAN_HEIGHT / 2, 0);
+      artRoot.rotation.set(0, 0, 0);
+      setVirtualCan(true);
+      skinBtn.hidden = true;
+
+      renderer.domElement.style.display = 'block';
+      renderer.setAnimationLoop(() => frame(renderer, scene, camera));
+      arBtn.textContent = '📷 AR 카메라 시작';
+      arBtn.classList.remove('active');
+      guide.textContent = 'CLICK THE CAN TO AWAKEN ARTIFACT · DRAG TO ROTATE';
+    }
+
+    arBtn.addEventListener('click', () => {
+      if (arBusy) return;
+      if (arMode) stopAR(); else startAR();
+    });
+
+    // AR 화면 탭: 캔을 누르면 빛가루·충격파가 다시 터진다
+    arContainer.addEventListener('pointerup', (e) => {
+      if (!arMode || !mindar || !arFound) return;
+      const rect = mindar.renderer.domElement.getBoundingClientRect();
+      pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, mindar.camera);
+      if (hitsCan()) {
+        if (!isArtMode) setArtMode(true);
+        burstParticles();
+        triggerShock(0.01, 1.2);
+        triggerShock(CAN_HEIGHT * 0.5, 1.0);
+      }
+    });
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      composer.setSize(innerWidth, innerHeight);
+    });
+
+    // ───────────────────────── 애니메이션 ─────────────────────────
+    const clock = new THREE.Clock();
+    let spin = 0;
+    let worldScale = 1;
+    const _ws = new THREE.Vector3();
+
+    function frame(activeRenderer, activeScene, activeCamera) {
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+      const k = 1 - Math.pow(0.0066, dt);   // 60fps 기준 0.08 lerp와 동일한 감쇠
+
+      // 화면 모드=1, AR=타깃 좌표계 배율. 점 크기·조명 세기를 여기에 맞춘다
+      artRoot.updateWorldMatrix(true, false);
+      worldScale = artRoot.getWorldScale(_ws).x || 1;
+
+      const targetNeon = (isArtMode ? 3.5 : 0.0) * worldScale * worldScale;
+      neonViolet.intensity += (targetNeon - neonViolet.intensity) * k;
+      neonCyan.intensity += (targetNeon * 0.8 - neonCyan.intensity) * k;
+
+      const targetWire = isArtMode ? (arMode ? 0.35 : 0.2) : 0.0;
+      wireMats.forEach((m) => { m.opacity += (targetWire - m.opacity) * k; m.visible = m.opacity > 0.005; });
+
+      neonRingMat.opacity += ((isArtMode ? 0.92 : 0) - neonRingMat.opacity) * k;
+      neonRingMesh.visible = neonRingMat.opacity > 0.005;
+      neonRingMesh.rotation.y -= 1.1 * dt;
+
+      particleMat.opacity += ((isArtMode ? 0.85 : 0) - particleMat.opacity) * k;
+      particles.visible = particleMat.opacity > 0.005;
+      particleMat.size = PARTICLE_SIZE * worldScale;
+
+      // 화면 모드에서는 캔이 떠올라 회전, AR에서는 실물 캔에 딱 붙어 있어야 하므로 고정
+      if (isArtMode && !arMode) {
+        spin += 0.6 * dt;
+        canGroup.position.y = (0.5 + 0.5 * Math.sin(t * 2.2)) * CAN_HEIGHT * 0.06;
+      } else {
+        canGroup.position.y += (0 - canGroup.position.y) * k;
+      }
+      canGroup.rotation.y = spin;
+
+      if (particles.visible) {
+        const g = -0.9 * CAN_HEIGHT;
+        for (let i = 0; i < particleCount; i++) {
+          ages[i] += dt;
+          if (ages[i] >= lifetimes[i]) { resetParticle(i); continue; }
+          positions[i * 3]     += velocities[i * 3] * dt;
+          positions[i * 3 + 1] += velocities[i * 3 + 1] * dt;
+          positions[i * 3 + 2] += velocities[i * 3 + 2] * dt;
+          velocities[i * 3 + 1] += g * dt;
+          velocities[i * 3]     *= 1 - 0.8 * dt;
+          velocities[i * 3 + 2] *= 1 - 0.8 * dt;
+        }
+        particleGeo.attributes.position.needsUpdate = true;
+      }
+
+      updateFX(dt, t, k);
+
+      if (!arMode) {
+        controls.update();
+        composer.render(dt);
+      } else {
+        activeRenderer.render(activeScene, activeCamera);
+      }
+    }
+    renderer.setAnimationLoop(() => frame(renderer, scene, camera));
   </script>
 </body>
 </html>
