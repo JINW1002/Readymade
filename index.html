@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Readymade 2.0 - Interactive Digital Art</title>
+  <title>Readymade 2.0 - Grape Soda AR Artifact</title>
   <style>
-    body { margin: 0; overflow: hidden; background: #0a0a0d; font-family: 'Pretendard', sans-serif; user-select: none; }
+    body { margin: 0; overflow: hidden; background: #090612; font-family: 'Pretendard', sans-serif; user-select: none; }
     #cam-video {
       position: fixed; inset: 0; width: 100%; height: 100%;
       object-fit: cover; display: none; z-index: 0;
@@ -16,34 +16,34 @@
       position: fixed; top: 24px; width: 100%; text-align: center; z-index: 2;
       color: #ffffff; pointer-events: none; transition: opacity 0.6s ease;
     }
-    #ui-top h1 { margin: 0; font-size: 20px; letter-spacing: 4px; font-weight: 800; color: #38bdf8; text-shadow: 0 2px 10px rgba(0,0,0,0.75); }
-    #ui-top p { margin: 6px 0 0; font-size: 13px; color: #cbd5e1; letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0,0,0,0.75); }
+    #ui-top h1 { margin: 0; font-size: 20px; letter-spacing: 4px; font-weight: 800; color: #d8b4fe; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+    #ui-top p { margin: 6px 0 0; font-size: 13px; color: #e9d5ff; letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
 
     #ar-btn {
       position: fixed; top: 24px; right: 18px; z-index: 3;
       padding: 8px 14px; border-radius: 999px;
-      border: 1px solid rgba(56, 189, 248, 0.6);
-      background: rgba(15, 23, 42, 0.78); color: #38bdf8;
+      border: 1px solid rgba(192, 132, 252, 0.7);
+      background: rgba(24, 12, 46, 0.8); color: #e9d5ff;
       font-size: 12px; font-weight: 700; letter-spacing: 1px;
       cursor: pointer; backdrop-filter: blur(8px);
     }
-    #ar-btn.active { background: #38bdf8; color: #090d16; }
+    #ar-btn.active { background: #a855f7; color: #ffffff; border-color: #facc15; }
 
     #artifact-caption {
       position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%); z-index: 2;
       width: 86%; max-width: 460px; padding: 14px 20px;
-      background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(10px);
-      border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 12px;
-      color: #f8fafc; text-align: center; pointer-events: none;
+      background: rgba(24, 12, 46, 0.84); backdrop-filter: blur(10px);
+      border: 1px solid rgba(192, 132, 252, 0.55); border-radius: 12px;
+      color: #faf5ff; text-align: center; pointer-events: none;
       opacity: 0; transition: all 0.5s ease;
     }
     #artifact-caption.active { opacity: 1; bottom: 70px; }
-    #artifact-caption .tag { font-size: 11px; color: #38bdf8; font-weight: 700; letter-spacing: 2px; }
-    #artifact-caption .desc { margin-top: 6px; font-size: 13px; line-height: 1.5; color: #e2e8f0; }
+    #artifact-caption .tag { font-size: 11px; color: #facc15; font-weight: 700; letter-spacing: 2px; }
+    #artifact-caption .desc { margin-top: 6px; font-size: 13px; line-height: 1.5; color: #f3e8ff; }
 
     #guide {
       position: fixed; bottom: 20px; width: 100%; text-align: center; z-index: 2;
-      color: rgba(255, 255, 255, 0.85); font-size: 12.5px; pointer-events: none;
+      color: rgba(243, 232, 255, 0.88); font-size: 12.5px; pointer-events: none;
       letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0,0,0,0.85);
     }
   </style>
@@ -62,18 +62,18 @@
 
   <div id="ui-top">
     <h1>READYMADE 2.0</h1>
-    <p id="status-text">STEP 1 · TAP THE CAN TO UNLEASH AR ARTIFACT</p>
+    <p id="status-text">STEP 1 · TAP THE GRAPE CAN TO UNLEASH AR ARTIFACT</p>
   </div>
 
   <div id="artifact-caption">
-    <div class="tag">AUGMENTED ARTIFACT #01 · REIMAGINED</div>
+    <div class="tag">AUGMENTED ARTIFACT #01 · GRAPE EDITION</div>
     <div class="desc">
-      평범한 음료 캔의 개봉 탭에서 디지털 빛가루와 네온 텍스트가 피어오르며,<br/>
-      일상의 사물이 증강현실 미디어아트 작품으로 재탄생합니다.
+      일상의 포도 탄산 음료 캔이 디지털 개입을 만나 개봉 탭에서 보라빛 아우라와<br/>
+      네온 텍스트가 피어오르는 증강현실 미디어아트 오브제로 재탄생합니다.
     </div>
   </div>
 
-  <div id="guide">TAP CAN TO BURST PARTICLES · DRAG TO ROTATE · PINCH TO ZOOM</div>
+  <div id="guide">TAP CAN TO BURST FIZZ · DRAG TO ROTATE · PINCH TO ZOOM</div>
 
   <script type="module">
     import * as THREE from 'three';
@@ -81,7 +81,7 @@
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b0c10);
+    scene.background = new THREE.Color(0x090612);
 
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(0, 1.5, 6.8);
@@ -95,58 +95,71 @@
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
 
-    scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+    scene.add(new THREE.AmbientLight(0xf3e8ff, 1.15));
     const keyLight = new THREE.DirectionalLight(0xffffff, 2.6);
     keyLight.position.set(5, 8, 5);
     scene.add(keyLight);
 
-    const neonCyan = new THREE.PointLight(0x00f0ff, 0, 14);
-    neonCyan.position.set(2.5, 1.8, 2.5);
-    scene.add(neonCyan);
+    // 웰치스 퍼플 & 골드 네온 라이트
+    const neonViolet = new THREE.PointLight(0xa855f7, 0, 14);
+    neonViolet.position.set(2.5, 1.8, 2.5);
+    scene.add(neonViolet);
 
-    const neonMagenta = new THREE.PointLight(0xff007f, 0, 14);
+    const neonMagenta = new THREE.PointLight(0xe879f9, 0, 14);
     neonMagenta.position.set(-2.5, -0.8, 2.2);
     scene.add(neonMagenta);
 
-    // 1. 캔 표면 팝아트 라벨 텍스처
+    // 1. 웰치스 스타일 퍼플 팝아트 라벨 텍스처
     function createLabelTexture() {
       const canvas = document.createElement('canvas');
       canvas.width = 1024;
       canvas.height = 512;
       const ctx = canvas.getContext('2d');
 
-      ctx.fillStyle = '#0f172a';
+      // 딥 퍼플 그라데이션 배경
+      const grad = ctx.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0, '#2e1065');
+      grad.addColorStop(0.5, '#4c1d95');
+      grad.addColorStop(1, '#2e1065');
+      ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1024, 512);
 
-      ctx.fillStyle = '#e11d48';
-      ctx.fillRect(0, 40, 1024, 90);
-      ctx.fillStyle = '#06b6d4';
-      ctx.fillRect(0, 382, 1024, 90);
+      // 상하 바이올렛/골드 포인트 밴드
+      ctx.fillStyle = '#7e22ce';
+      ctx.fillRect(0, 38, 1024, 92);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(0, 130, 1024, 8);
 
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(0, 374, 1024, 8);
+      ctx.fillStyle = '#9333ea';
+      ctx.fillRect(0, 382, 1024, 92);
+
+      // 중앙 메인 타이포그래피
       ctx.fillStyle = '#ffffff';
-      ctx.font = '900 74px Arial Black, sans-serif';
+      ctx.font = '900 72px Arial Black, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('READYMADE 2.0', 512, 245);
+      ctx.fillText('READYMADE 2.0', 512, 242);
 
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = '#facc15';
       ctx.font = 'bold 26px Arial, sans-serif';
-      ctx.fillText('R. MUTT 1917  →  DISCARDED CAN 2026', 512, 295);
+      ctx.fillText('GRAPE SODA EDITION  ·  R. MUTT 1917 → 2026', 512, 292);
 
-      ctx.fillStyle = '#cbd5e1';
+      ctx.fillStyle = '#e9d5ff';
       ctx.font = '20px Arial, sans-serif';
-      ctx.fillText('EMPTY OBJECT · DIGITAL REBIRTH · AUGMENTED ART', 512, 340);
+      ctx.fillText('SPARKLING OBJECT · DIGITAL REBIRTH · AUGMENTED ART', 512, 338);
 
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 24px Arial, sans-serif';
-      ctx.fillText('CONSUME · EMPTY · DISCARD · REIMAGINE · ARTIFACT', 512, 95);
-      ctx.fillText('355ML ALUMINUM SOUL · ORDINARY TO EXTRAORDINARY', 512, 435);
+      ctx.fillText('CONSUME · SPARKLE · DISCARD · REIMAGINE · ARTIFACT', 512, 92);
+      ctx.fillText('355ML GRAPE SODA · ORDINARY CAN TO DIGITAL ART', 512, 435);
 
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       return texture;
     }
 
-    // 2. 캔 주변을 회전하는 3D 네온 텍스트 링 텍스처
+    // 2. 캔 주변을 회전하는 퍼플 & 골드 네온 텍스트 링
     function createNeonRingTexture() {
       const canvas = document.createElement('canvas');
       canvas.width = 2048;
@@ -155,19 +168,17 @@
 
       ctx.clearRect(0, 0, 2048, 256);
 
-      // 상하 네온 라인
-      ctx.fillStyle = '#00f0ff';
+      ctx.fillStyle = '#c084fc';
       ctx.fillRect(0, 26, 2048, 6);
-      ctx.fillStyle = '#ff007f';
+      ctx.fillStyle = '#facc15';
       ctx.fillRect(0, 224, 2048, 6);
 
-      // 발광 네온 타이포그래피
-      ctx.shadowColor = '#00f0ff';
-      ctx.shadowBlur = 22;
+      ctx.shadowColor = '#c084fc';
+      ctx.shadowBlur = 24;
       ctx.fillStyle = '#ffffff';
-      ctx.font = '900 68px Arial Black, sans-serif';
+      ctx.font = '900 66px Arial Black, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('★ READYMADE 2.0  ·  AUGMENTED ARTIFACT  ·  R. MUTT 1917 → 2026 ★', 1024, 152);
+      ctx.fillText('★ READYMADE 2.0  ·  GRAPE SPARKLING ARTIFACT  ·  2026 ★', 1024, 152);
 
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
@@ -183,9 +194,8 @@
 
     let isArtMode = false;
     let wireframeMesh = null;
-    let canTopY = 1.2; // 모델 로드 후 실제 캔 윗면(개봉 탭) 높이로 자동 갱신
+    let canTopY = 1.2;
 
-    // 3D 네온 텍스트 원통 밴드
     const neonRingGeo = new THREE.CylinderGeometry(1.68, 1.68, 0.42, 64, 1, true);
     const neonRingMat = new THREE.MeshBasicMaterial({
       map: neonRingTexture,
@@ -196,10 +206,10 @@
       blending: THREE.AdditiveBlending
     });
     const neonRingMesh = new THREE.Mesh(neonRingGeo, neonRingMat);
-    neonRingMesh.rotation.z = 0.14; // 역동적인 사선 기울기
+    neonRingMesh.rotation.z = 0.14;
     canGroup.add(neonRingMesh);
 
-    // 3. 개봉 탭(캔 윗면)에서 분출하는 빛가루 파티클 시스템
+    // 3. 개봉 탭에서 터져 나오는 보라빛 탄산 빛가루 파티클
     const particleCount = 240;
     const particleGeo = new THREE.BufferGeometry();
     const positions = new Float32Array(particleCount * 3);
@@ -208,14 +218,12 @@
     const lifetimes = new Float32Array(particleCount);
 
     function resetParticle(i, randomAge = false) {
-      // 캔 상단 개봉 탭 부근(작은 원형 영역)에서 시작
       const angle = Math.random() * Math.PI * 2;
       const r = Math.random() * 0.28;
       positions[i * 3] = Math.cos(angle) * r;
       positions[i * 3 + 1] = canTopY;
       positions[i * 3 + 2] = Math.sin(angle) * r;
 
-      // 위로 솟구치며 퍼지는 분수 속도 벡터
       const spread = 0.012 + Math.random() * 0.024;
       velocities[i * 3] = Math.cos(angle) * spread;
       velocities[i * 3 + 1] = 0.032 + Math.random() * 0.038;
@@ -231,8 +239,8 @@
     particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
     const particleMat = new THREE.PointsMaterial({
-      color: 0x7dd3fc,
-      size: 0.085,
+      color: 0xe879f9,
+      size: 0.09,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -241,7 +249,6 @@
     const particles = new THREE.Points(particleGeo, particleMat);
     canGroup.add(particles);
 
-    // GLB 모델 로드
     const loader = new GLTFLoader();
     loader.load(
       './Untitled.glb',
@@ -251,7 +258,7 @@
         const minY = box.min.y;
         const maxY = box.max.y;
         const height = maxY - minY || 1;
-        canTopY = maxY; // 개봉 탭 위치 높이 반영
+        canTopY = maxY;
 
         for (let i = 0; i < particleCount; i++) {
           resetParticle(i, true);
@@ -279,7 +286,7 @@
           });
 
           const wireMat = new THREE.MeshBasicMaterial({
-            color: 0x00f0ff,
+            color: 0xd8b4fe,
             wireframe: true,
             transparent: true,
             opacity: 0
@@ -298,7 +305,6 @@
       }
     );
 
-    // 카메라 배경 AR 토글
     const arBtn = document.getElementById('ar-btn');
     const videoEl = document.getElementById('cam-video');
     let camStream = null;
@@ -327,14 +333,13 @@
           camStream = null;
         }
         videoEl.style.display = 'none';
-        scene.background = new THREE.Color(0x0b0c10);
+        scene.background = new THREE.Color(0x090612);
         isArCamOn = false;
         arBtn.textContent = 'AR CAM: OFF';
         arBtn.classList.remove('active');
       }
     });
 
-    // 터치/클릭 인터랙션
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let downPos = { x: 0, y: 0 };
@@ -359,8 +364,8 @@
           for (let i = 0; i < particleCount; i++) resetParticle(i, true);
         }
         document.getElementById('status-text').textContent = isArtMode
-          ? 'STATE: AUGMENTED ARTIFACT (NEON & PARTICLES ACTIVE)'
-          : 'STATE: ORDINARY DISCARDED OBJECT';
+          ? 'STATE: AUGMENTED GRAPE ARTIFACT (ACTIVE)'
+          : 'STATE: ORDINARY GRAPE SODA CAN';
         document.getElementById('artifact-caption').classList.toggle('active', isArtMode);
       }
     });
@@ -378,7 +383,7 @@
       const t = clock.getElapsedTime();
 
       const targetNeon = isArtMode ? 6.5 : 0.0;
-      neonCyan.intensity += (targetNeon - neonCyan.intensity) * 0.08;
+      neonViolet.intensity += (targetNeon - neonViolet.intensity) * 0.08;
       neonMagenta.intensity += (targetNeon * 0.85 - neonMagenta.intensity) * 0.08;
 
       const targetWireOpacity = isArtMode ? 0.24 : 0.0;
@@ -400,7 +405,6 @@
         canGroup.position.y += (0 - canGroup.position.y) * 0.08;
       }
 
-      // 개봉 탭 분출 파티클 업데이트
       const posArr = particleGeo.attributes.position.array;
       for (let i = 0; i < particleCount; i++) {
         ages[i] += 1;
@@ -410,7 +414,7 @@
           posArr[i * 3] += velocities[i * 3];
           posArr[i * 3 + 1] += velocities[i * 3 + 1];
           posArr[i * 3 + 2] += velocities[i * 3 + 2];
-          velocities[i * 3 + 1] *= 0.985; // 공중에서 부드럽게 감속
+          velocities[i * 3 + 1] *= 0.985;
         }
       }
       particleGeo.attributes.position.needsUpdate = true;
