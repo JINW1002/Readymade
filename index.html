@@ -788,7 +788,7 @@
       }
 
       // 림 글로우 (보라 ↔ 청록 색 순환), 빛기둥, 라벨 발광
-      rimGlow.visible = on;
+      rimGlow.visible = on && !arMode;   // 캔 윤곽에 딱 붙어야 하는 효과라 AR에서는 생략
       rimMat.uniforms.uOpacity.value = fx * (0.4 + 0.12 * Math.sin(t * 4));
       rimMat.uniforms.uColor.value.setHSL(0.78 - 0.25 * (0.5 + 0.5 * Math.sin(t * 0.8)), 0.9, 0.6);
       beam.visible = on;
@@ -855,6 +855,7 @@
     let arBusy = false;
     let mindar = null;
     let arFound = false;
+    let captionTimer = 0;
     let virtualCanVisible = false;
     const occluderMats = [labelMat, metalMat, lidMat, tabMat, scoreMat, holeMat];
 
@@ -1004,6 +1005,10 @@
           guide.textContent = '캔 인식됨 ✨ 화면 속 캔을 탭하면 다시 터집니다';
           if (!isArtMode) setArtMode(true);
           else { burstParticles(); triggerShock(0.01, 1.2); }
+          // AR에서는 설명 박스가 캔을 가리지 않게 4초 뒤 숨김
+          clearTimeout(captionTimer);
+          caption.classList.add('active');
+          captionTimer = setTimeout(() => caption.classList.remove('active'), 4000);
         };
         anchor.onTargetLost = () => {
           arFound = false;
@@ -1108,7 +1113,8 @@
       neonViolet.intensity += (targetNeon - neonViolet.intensity) * k;
       neonCyan.intensity += (targetNeon * 0.8 - neonCyan.intensity) * k;
 
-      const targetWire = isArtMode ? (arMode ? 0.35 : 0.2) : 0.0;
+      // AR에서는 원통형 실물과 평면 인식 사이에 약간 오차가 있어 와이어프레임이 어긋나 보이므로 끈다
+      const targetWire = isArtMode && !arMode ? 0.2 : 0.0;
       wireMats.forEach((m) => { m.opacity += (targetWire - m.opacity) * k; m.visible = m.opacity > 0.005; });
 
       neonRingMat.opacity += ((isArtMode ? 0.92 : 0) - neonRingMat.opacity) * k;
