@@ -46,6 +46,12 @@
     #loading { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: #090a0f;
       color: #38bdf8; font: 700 12px 'Pretendard', sans-serif; letter-spacing: 3px; transition: opacity .6s ease; }
     #loading.hide { opacity: 0; pointer-events: none; }
+    #err-detail { position: absolute; left: 0; right: 0; bottom: calc(44px + env(safe-area-inset-bottom)); text-align: center;
+      color: #fca5a5; font-size: 11px; letter-spacing: .3px; padding: 0 16px; text-shadow: 0 2px 8px rgba(0,0,0,.9); word-break: break-all; }
+    #compile-tool { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 6; display: none;
+      padding: 22px 26px; border-radius: 14px; background: rgba(15,23,42,.95); border: 1px solid rgba(56,189,248,.6);
+      color: #e2e8f0; text-align: center; font-size: 13px; line-height: 1.6; max-width: 86vw; }
+    #compile-tool button { margin-top: 12px; }
   </style>
   <script type="importmap">
     {
@@ -59,6 +65,14 @@
 <body>
   <div id="ar-container"></div>
   <div id="loading">LOADING ARTIFACT…</div>
+
+  <!-- PC에서 주소 뒤에 ?compile 을 붙여 열면 나타남: 캔 인식 파일(targets.mind)을 미리 만들어 내려받는 도구 -->
+  <div id="compile-tool">
+    <b style="color:#38bdf8">캔 인식 파일 만들기</b><br/>
+    target.jpg로 targets.mind를 만들어 내려받습니다.<br/>받은 파일을 index.html과 같은 폴더에 넣고 깃허브에 올리세요.
+    <div id="compile-status" style="margin-top:8px;color:#c084fc"></div>
+    <button id="compile-btn" class="pill">targets.mind 만들기</button>
+  </div>
 
   <div id="overlay">
     <div id="ui-top">
@@ -79,6 +93,7 @@
       </div>
     </div>
 
+    <div id="err-detail"></div>
     <div id="guide">CLICK THE CAN TO AWAKEN ARTIFACT · DRAG TO ROTATE</div>
   </div>
 
@@ -860,15 +875,37 @@
       } catch (e) { /* 저장소 사용 불가 */ }
 
       guide.textContent = '웰치스 캔 이미지 학습 중… (처음 한 번만, 몇 초 걸려요)';
+      const buf = await compileTarget((p) => { guide.textContent = `웰치스 캔 이미지 학습 중… ${Math.round(p)}%`; });
+      try { localStorage.setItem(TARGET_CACHE_KEY, bufToB64(buf)); } catch (e) { /* 용량 부족 등 */ }
+      return URL.createObjectURL(new Blob([buf]));
+    }
+
+    async function compileTarget(onProgress) {
       const { Compiler } = await import(MINDAR_CORE);
       const img = await loadImage('./target.jpg');
       const compiler = new Compiler();
-      await compiler.compileImageTargets([img], (p) => {
-        guide.textContent = `웰치스 캔 이미지 학습 중… ${Math.round(p)}%`;
+      await compiler.compileImageTargets([img], onProgress);
+      return compiler.exportData();
+    }
+
+    // ?compile 모드 (PC용): targets.mind 를 만들어 다운로드
+    if (new URLSearchParams(location.search).has('compile')) {
+      const tool = $('compile-tool'), st = $('compile-status');
+      tool.style.display = 'block';
+      $('compile-btn').addEventListener('click', async () => {
+        try {
+          st.textContent = '학습 시작…';
+          const buf = await compileTarget((p) => { st.textContent = `학습 중… ${Math.round(p)}%`; });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([buf]));
+          a.download = 'targets.mind';
+          a.click();
+          st.textContent = '완료! 다운로드된 targets.mind 를 폴더에 넣고 깃허브에 올리세요.';
+        } catch (e) {
+          console.error(e);
+          st.textContent = '실패: ' + (e?.message || e);
+        }
       });
-      const buf = await compiler.exportData();
-      try { localStorage.setItem(TARGET_CACHE_KEY, bufToB64(buf)); } catch (e) { /* 용량 부족 등 */ }
-      return URL.createObjectURL(new Blob([buf]));
     }
 
     // AR에서 가상 캔은 '보이지 않는 가림막'이 된다 → 실물 캔 뒤로 도는 링·혜성이 실제로 캔 뒤에 숨는다
@@ -880,13 +917,53 @@
     }
     skinBtn.addEventListener('click', () => setVirtualCan(!virtualCanVisible));
 
+    const errDetail = $('err-detail');
+    const IN_APP = /KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(inapp|Line\/|everytimeApp|DaumApps/i.test(navigator.userAgent);
+
+    // 카메라를 먼저 직접 열어 권한을 받고(탭 직후라 iOS에서도 확실), 실패 이유를 정확히 알아낸다
+    async function checkCamera() {
+      if (!window.isSecureContext) throw Object.assign(new Error('HTTPS 아님'), { stage: 'https' });
+      if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('getUserMedia 없음'), { stage: 'nocam' });
+      try {
+        const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        st.getTracks().forEach((t) => t.stop());
+      } catch (e) {
+        e.stage = 'camera';
+        throw e;
+      }
+    }
+
+    function explain(err) {
+      const name = err?.name || '';
+      if (err?.stage === 'https') return 'HTTPS 주소(https://…github.io/…)로 접속해야 카메라가 켜집니다';
+      if (IN_APP || err?.stage === 'nocam') return '카카오톡·인스타 등 앱 안의 브라우저에서는 카메라가 안 켜져요. 오른쪽 아래(또는 위) 메뉴 → “Safari로 열기”를 눌러 주세요';
+      if (err?.stage === 'camera') {
+        if (name === 'NotAllowedError') return '카메라 권한이 거부돼 있어요. 아이폰 설정 → Safari → 카메라 → “허용”으로 바꾸고, 주소창 왼쪽 “가가” → 웹사이트 설정 → 카메라 “허용” 후 새로고침하세요';
+        if (name === 'NotReadableError' || name === 'AbortError') return '다른 앱이 카메라를 쓰고 있어요. 카메라를 쓰는 앱·탭을 닫고 다시 시도해 주세요';
+        if (name === 'NotFoundError' || name === 'OverconstrainedError') return '사용할 수 있는 카메라를 찾지 못했어요';
+        return '카메라를 열지 못했어요';
+      }
+      if (err?.stage === 'lib') return 'AR 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요';
+      if (err?.stage === 'target') return '캔 이미지 학습에 실패했어요. PC에서 주소 끝에 ?compile 을 붙여 targets.mind 를 만들어 올려 주세요';
+      if (err?.stage === 'start') return 'AR 카메라를 시작하지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요';
+      return 'AR을 시작하지 못했어요';
+    }
+
     async function startAR() {
       arBusy = true;
       arBtn.textContent = '준비 중…';
+      errDetail.textContent = '';
       try {
-        const targetSrc = await getTargetSrc();
+        guide.textContent = '카메라 권한 확인 중…';
+        await checkCamera();
+
+        let targetSrc;
+        try { targetSrc = await getTargetSrc(); }
+        catch (e) { e.stage = e.stage || 'target'; throw e; }
         guide.textContent = '카메라를 여는 중…';
-        const { MindARThree } = await import(MINDAR_THREE);
+        let MindARThree;
+        try { ({ MindARThree } = await import(MINDAR_THREE)); }
+        catch (e) { e.stage = 'lib'; throw e; }
 
         arContainer.style.display = 'block';
         mindar = new MindARThree({
@@ -926,7 +1003,8 @@
           guide.textContent = '웰치스 캔 정면(로고)을 화면 가운데에 비춰 주세요';
         };
 
-        await mindar.start();
+        try { await mindar.start(); }
+        catch (e) { const er = e instanceof Error ? e : new Error(String(e ?? 'MindAR start 실패')); er.stage = 'start'; throw er; }
 
         arMode = true;
         canGroup.position.y = 0;
@@ -943,9 +1021,9 @@
       } catch (err) {
         console.error('AR 시작 실패:', err);
         await stopAR();
-        guide.textContent = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1'
-          ? 'AR을 시작하지 못했어요. 카메라 권한을 허용했는지 확인해 주세요'
-          : '휴대폰에서는 HTTPS 주소로 접속해야 카메라가 켜집니다';
+        guide.textContent = explain(err);
+        // 원인 파악용 상세 정보 (스크린샷 찍어서 보내기 좋게)
+        errDetail.textContent = `[${err?.stage || '?'}] ${err?.name || ''} ${err?.message || err || ''}`.trim();
       } finally {
         arBusy = false;
         if (!arMode) arBtn.textContent = '📷 AR 카메라 시작';
