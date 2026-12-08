@@ -46,6 +46,17 @@
     #loading { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: #090a0f;
       color: #38bdf8; font: 700 12px 'Pretendard', sans-serif; letter-spacing: 3px; transition: opacity .6s ease; }
     #loading.hide { opacity: 0; pointer-events: none; }
+    /* 캔 인식 안내 배너 */
+    #found-toast { position: absolute; left: 50%; top: calc(140px + env(safe-area-inset-top)); transform: translate(-50%, -12px);
+      padding: 14px 22px; border-radius: 16px; text-align: center; min-width: 240px;
+      background: rgba(15,23,42,.86); border: 1.5px solid #38bdf8; box-shadow: 0 0 24px rgba(56,189,248,.45);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      opacity: 0; transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
+    #found-toast.show { opacity: 1; transform: translate(-50%, 0); }
+    #found-toast .t1 { font-size: 18px; font-weight: 800; color: #fff; letter-spacing: .5px; }
+    #found-toast .t1 b { color: #38bdf8; }
+    #found-toast .t2 { margin-top: 6px; font-size: 13px; color: #c4b5fd; animation: tapPulse 1.2s ease-in-out infinite; }
+    @keyframes tapPulse { 50% { opacity: .45; } }
     #err-detail { position: absolute; left: 0; right: 0; bottom: calc(44px + env(safe-area-inset-bottom)); text-align: center;
       color: #fca5a5; font-size: 11px; letter-spacing: .3px; padding: 0 16px; text-shadow: 0 2px 8px rgba(0,0,0,.9); word-break: break-all; }
     #compile-tool { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 6; display: none;
@@ -98,6 +109,7 @@
       </div>
     </div>
 
+    <div id="found-toast"><div class="t1"><b>✓</b> 캔이 인식되었습니다</div><div class="t2">화면 속 캔을 눌러 작품을 깨워 보세요 👆</div></div>
     <div id="err-detail"></div>
     <div id="guide">CLICK THE CAN TO AWAKEN ARTIFACT · DRAG TO ROTATE</div>
   </div>
@@ -282,7 +294,7 @@
     }
 
     // ───────────────────────── 빛가루 파티클 ─────────────────────────
-    const particleCount = 520;
+    const particleCount = 900;
     const particleGeo = new THREE.BufferGeometry();
     const positions = new Float32Array(particleCount * 3);
     const velocities = new Float32Array(particleCount * 3);
@@ -326,6 +338,7 @@
 
     function burstParticles() {
       for (let i = 0; i < particleCount; i++) resetParticle(i, { burst: true });
+      if (typeof popCan === 'function') popCan();   // 캔 따는 소리 + 포도알 (아래에서 정의)
     }
 
     // ───────────────────────── 뚜껑 (실제 캔 구조: 이중 시밍 테두리 → 카운터싱크 홈 → 패널 → 풀탭·리벳·입구) ─────────────────────────
@@ -517,6 +530,7 @@
       canBody.add(buildLid(canRadius * NECK, canTop));
       canBody.add(buildBottom(canRadius * BASE));
       layoutFX();
+      layoutPedestal();
 
       hitProxy.scale.set(canRadius * 1.25, CAN_HEIGHT * 1.1, canRadius * 1.25);
       hitProxy.position.y = CAN_HEIGHT / 2;
@@ -571,6 +585,8 @@
       { tex: textBand('DISCARDED  →  REIMAGINED  ·  OBJET TROUVÉ  ·', '#a5f3fc', '#06b6d4'), r: 2.35, h: 0.11, y: 0.86, tiltX: 0.32, tiltZ: -0.2, speed: 0.7, op: 0.85 },
       { tex: textBand('·  ART IS WHAT YOU TOUCH  ·  2026  ·', '#f5d0fe', '#d946ef'), r: 2.1, h: 0.1, y: 0.22, tiltX: -0.22, tiltZ: 0.18, speed: -0.9, op: 0.8 },
       { tex: dashTex, r: 2.7, h: 0.025, y: 0.5, tiltX: 0.0, tiltZ: 0.5, speed: 1.6, op: 0.9 },
+      { tex: dashTex, r: 2.45, h: 0.022, y: 0.62, tiltX: 0.15, tiltZ: -0.55, speed: -1.3, op: 0.75 },
+      { tex: textBand('·  SPARKLING  ·  GRAPE  ·  AUGMENTED  ·  ARTIFACT  ·', '#e9d5ff', '#a855f7'), r: 1.75, h: 0.09, y: 1.18, tiltX: 0.1, tiltZ: 0.08, speed: 1.1, op: 0.85 },
     ].map((c) => {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 96, 1, true), addMat({ map: c.tex }));
       const pivot = new THREE.Group();
@@ -624,7 +640,7 @@
     }
 
     // (4) 탄산 버블 (스파클링 소다)
-    const BUB = 160;
+    const BUB = 280;
     const bubbleTex = canvasTex(64, 64, (g) => {
       g.strokeStyle = 'rgba(240,220,255,0.95)'; g.lineWidth = 4;
       g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.stroke();
@@ -644,17 +660,20 @@
     }
     bub.forEach((b) => resetBubble(b, true));
     bubGeo.setAttribute('position', new THREE.BufferAttribute(bubPos, 3));
-    const bubMat = new THREE.PointsMaterial({ map: bubbleTex, size: 0.13, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+    const bubMat = new THREE.PointsMaterial({ map: bubbleTex, size: 0.16, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
     const bubbles = new THREE.Points(bubGeo, bubMat);
     bubbles.frustumCulled = false;
     fxGroup.add(bubbles);
 
     // (5) 궤도를 도는 빛 혜성 3개 (꼬리 포함)
-    const TRAIL = 56;
+    const TRAIL = 70;
     const comets = [
       { r: 2.2, tilt: 0.55, rot: 0.0, speed: 1.6, color: new THREE.Color(0x67e8f9) },
       { r: 1.9, tilt: -0.75, rot: 2.1, speed: -1.25, color: new THREE.Color(0xf0abfc) },
       { r: 2.5, tilt: 0.2, rot: 4.2, speed: 1.0, color: new THREE.Color(0xffffff) },
+      { r: 1.6, tilt: 1.1, rot: 1.0, speed: 1.9, color: new THREE.Color(0xc084fc) },
+      { r: 2.8, tilt: -0.35, rot: 3.3, speed: -0.8, color: new THREE.Color(0x38bdf8) },
+      { r: 2.0, tilt: -1.2, rot: 5.2, speed: 1.4, color: new THREE.Color(0xfbcfe8) },
     ];
     const cometGeo = new THREE.BufferGeometry();
     const cometPos = new Float32Array(comets.length * TRAIL * 3);
@@ -680,6 +699,261 @@
       out.set(Math.cos(a) * c.r * canRadius, 0, Math.sin(a) * c.r * canRadius);
       _ce.set(c.tilt, c.rot, 0);
       return out.applyEuler(_ce);
+    }
+
+
+    // (5-2) 반짝이는 별빛 구름 (캔 주위에서 깜빡임)
+    const STAR = 320;
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(STAR * 3), starCol = new Float32Array(STAR * 3);
+    const starPhase = new Float32Array(STAR), starBase = [];
+    const starPal = [0xffffff, 0xe9d5ff, 0x67e8f9, 0xf0abfc].map((h) => new THREE.Color(h));
+    for (let i = 0; i < STAR; i++) {
+      const a = Math.random() * Math.PI * 2, rr = 1.3 + Math.random() * 2.2;
+      starPos.set([Math.cos(a) * rr, Math.random() * 1.9, Math.sin(a) * rr], i * 3);   // 반경·높이는 layout에서 배율 적용
+      starPhase[i] = Math.random() * 10;
+      starBase.push(starPal[i % starPal.length]);
+    }
+    const starUnit = starPos.slice();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
+    const starMat = new THREE.PointsMaterial({ map: glowSprite, size: 0.09, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const stars = new THREE.Points(starGeo, starMat);
+    stars.frustumCulled = false;
+    fxGroup.add(stars);
+
+    // (5-3) 캔을 감고 올라가는 나선형 빛 띠 2줄
+    const SPI = 2, SPN = 140;
+    const spiGeo = new THREE.BufferGeometry();
+    const spiPos = new Float32Array(SPI * SPN * 3), spiCol = new Float32Array(SPI * SPN * 3);
+    for (let s2 = 0; s2 < SPI; s2++) {
+      const c = new THREE.Color(s2 ? 0xf0abfc : 0x67e8f9);
+      for (let i = 0; i < SPN; i++) {
+        const f = 0.35 + 0.65 * Math.sin((i / SPN) * Math.PI);
+        spiCol.set([c.r * f, c.g * f, c.b * f], (s2 * SPN + i) * 3);
+      }
+    }
+    spiGeo.setAttribute('position', new THREE.BufferAttribute(spiPos, 3));
+    spiGeo.setAttribute('color', new THREE.BufferAttribute(spiCol, 3));
+    const spiMat = new THREE.PointsMaterial({ map: glowSprite, size: 0.08, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const spirals = new THREE.Points(spiGeo, spiMat);
+    spirals.frustumCulled = false;
+    fxGroup.add(spirals);
+
+    // (5-4) 천천히 떠다니는 포도빛 오브 (큰 빛 방울)
+    const ORB = 14;
+    const orbGeo = new THREE.BufferGeometry();
+    const orbPos = new Float32Array(ORB * 3), orbCol = new Float32Array(ORB * 3);
+    const orbs = Array.from({ length: ORB }, (_, i) => ({ a: Math.random() * 6.28, r: 1.8 + Math.random() * 1.4, y: 0.15 + Math.random() * 1.3, w: 0.2 + Math.random() * 0.35, p: Math.random() * 6 }));
+    orbs.forEach((o, i) => new THREE.Color(i % 2 ? 0xa855f7 : 0xec4899).toArray(orbCol, i * 3));
+    orbGeo.setAttribute('position', new THREE.BufferAttribute(orbPos, 3));
+    orbGeo.setAttribute('color', new THREE.BufferAttribute(orbCol, 3));
+    const orbMat = new THREE.PointsMaterial({ map: glowSprite, size: 0.42, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const orbPts = new THREE.Points(orbGeo, orbMat);
+    orbPts.frustumCulled = false;
+    fxGroup.add(orbPts);
+
+    function updateExtraFX(dt, t, on, sc) {
+      const R = canRadius;
+      // 별빛
+      stars.visible = on;
+      starMat.opacity = fx;
+      starMat.size = 0.09 * sc;
+      if (on) {
+        for (let i = 0; i < STAR; i++) {
+          starPos[i * 3] = starUnit[i * 3] * R;
+          starPos[i * 3 + 1] = starUnit[i * 3 + 1] * CAN_HEIGHT * 0.85 + Math.sin(t * 0.6 + starPhase[i]) * 0.05;
+          starPos[i * 3 + 2] = starUnit[i * 3 + 2] * R;
+          const tw = Math.max(0, Math.sin(t * 3.2 + starPhase[i] * 2.3)) ** 3;
+          const c = starBase[i];
+          starCol.set([c.r * tw, c.g * tw, c.b * tw], i * 3);
+        }
+        starGeo.attributes.position.needsUpdate = true;
+        starGeo.attributes.color.needsUpdate = true;
+      }
+      // 나선
+      spirals.visible = on;
+      spiMat.opacity = fx;
+      spiMat.size = 0.08 * sc;
+      if (on) {
+        for (let s2 = 0; s2 < SPI; s2++) {
+          for (let i = 0; i < SPN; i++) {
+            const u = ((i / SPN) + t * 0.18) % 1;              // 아래에서 위로 흘러감
+            const ang = u * Math.PI * 6 + s2 * Math.PI + t * 0.9;
+            const rr = R * (1.35 + 0.25 * Math.sin(u * Math.PI));
+            spiPos.set([Math.cos(ang) * rr, u * CAN_HEIGHT * 1.25 + canGroup.position.y, Math.sin(ang) * rr], (s2 * SPN + i) * 3);
+          }
+        }
+        spiGeo.attributes.position.needsUpdate = true;
+      }
+      // 오브
+      orbPts.visible = on;
+      orbMat.opacity = fx * 0.7;
+      orbMat.size = 0.42 * sc;
+      if (on) {
+        orbs.forEach((o, i) => {
+          o.a += o.w * dt;
+          orbPos.set([Math.cos(o.a) * o.r * R, (o.y + 0.12 * Math.sin(t * 0.9 + o.p)) * CAN_HEIGHT * 0.8, Math.sin(o.a) * o.r * R], i * 3);
+        });
+        orbGeo.attributes.position.needsUpdate = true;
+      }
+    }
+
+
+    // ───────────────────────── 새 효과: 미술관 좌대 + 스포트라이트 ─────────────────────────
+    // 캔 바닥(y=0) 아래로 흰 좌대가 솟아나고, 위에서 조명이 비춘다 → 평범한 캔이 '전시 작품'이 되는 순간
+    const pedGroup = new THREE.Group();
+    artRoot.add(pedGroup);
+    const pedMat = new THREE.MeshStandardMaterial({ color: 0xf1f3f8, roughness: 0.55, metalness: 0.0 });
+    const pedGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, -0.5, 0);    // 윗면이 y=0
+    const pedestal = new THREE.Mesh(pedGeo, pedMat);
+    const pedEdges = new THREE.LineSegments(new THREE.EdgesGeometry(pedGeo), new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0, toneMapped: false }));
+    pedestal.add(pedEdges);
+    pedGroup.add(pedestal);
+    pedGroup.visible = false;
+
+    const spotMat = new THREE.ShaderMaterial({
+      uniforms: { uOpacity: { value: 0 } },
+      vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){ vUv = uv; vec4 mv = modelViewMatrix*vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
+      fragmentShader: `uniform float uOpacity; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){
+          float down = pow(1.0 - vUv.y, 1.3);                       // 아래(좌대 쪽)로 갈수록 밝게
+          float soft = pow(abs(dot(normalize(vN), normalize(vV))), 1.5);  // 가장자리는 부드럽게
+          gl_FragColor = vec4(vec3(1.0, 0.97, 0.9), down * soft * uOpacity);
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false
+    });
+    const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 1, 1, 64, 1, true), spotMat);
+    artRoot.add(spot);
+    spot.visible = false;
+    let pedT = 0;
+
+    function layoutPedestal() {
+      const R = canRadius;
+      pedestal.scale.set(R * 2.9, CAN_HEIGHT * 0.55, R * 2.9);
+      const sh = CAN_HEIGHT * 2.3;
+      spot.scale.set(R * 1.9, sh, R * 1.9);
+      spot.position.y = sh / 2;
+    }
+
+    function updatePedestal(dt, t, k) {
+      pedT += ((isArtMode ? 1 : 0) - pedT) * Math.min(1, dt * 2.2);
+      const e = 1 - Math.pow(1 - Math.min(1, pedT), 3);            // 부드럽게 솟아오름
+      pedGroup.visible = e > 0.01;
+      pedestal.scale.y = Math.max(0.001, CAN_HEIGHT * 0.55 * e);
+      pedEdges.material.opacity = 0.8 * e;
+      spot.visible = fx > 0.01;
+      spotMat.uniforms.uOpacity.value = fx * (0.32 + 0.05 * Math.sin(t * 1.7));
+    }
+
+    // ───────────────────────── 새 효과: 캔 따는 소리 + 튀어나오는 포도알 ─────────────────────────
+    let audioCtx = null;
+    function playOpenSound() {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const ac = audioCtx, now = ac.currentTime;
+        const noiseBuf = (sec) => {
+          const b = ac.createBuffer(1, Math.floor(ac.sampleRate * sec), ac.sampleRate);
+          const d = b.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+          return b;
+        };
+        // 1) 딸깍 (탭이 열리는 소리)
+        const click = ac.createBufferSource(); click.buffer = noiseBuf(0.03);
+        const cf = ac.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.value = 2200; cf.Q.value = 4;
+        const cg = ac.createGain(); cg.gain.setValueAtTime(0.9, now); cg.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+        click.connect(cf).connect(cg).connect(ac.destination); click.start(now);
+        // 2) 치익 (탄산 가스가 빠지는 소리)
+        const hiss = ac.createBufferSource(); hiss.buffer = noiseBuf(0.7);
+        const hf = ac.createBiquadFilter(); hf.type = 'bandpass'; hf.Q.value = 0.8;
+        hf.frequency.setValueAtTime(5200, now + 0.02); hf.frequency.exponentialRampToValueAtTime(2600, now + 0.6);
+        const hg = ac.createGain(); hg.gain.setValueAtTime(0.0001, now);
+        hg.gain.exponentialRampToValueAtTime(0.55, now + 0.04); hg.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+        hiss.connect(hf).connect(hg).connect(ac.destination); hiss.start(now + 0.02);
+        // 3) 보글보글 (탄산 기포가 터지는 소리)
+        for (let i = 0; i < 26; i++) {
+          const tt = now + 0.35 + Math.random() * 1.4;
+          const o = ac.createOscillator(); o.type = 'sine';
+          o.frequency.setValueAtTime(1800 + Math.random() * 2600, tt);
+          o.frequency.exponentialRampToValueAtTime(600 + Math.random() * 600, tt + 0.03);
+          const g = ac.createGain(); g.gain.setValueAtTime(0.0001, tt);
+          g.gain.exponentialRampToValueAtTime(0.06 + Math.random() * 0.05, tt + 0.004);
+          g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.04);
+          o.connect(g).connect(ac.destination); o.start(tt); o.stop(tt + 0.05);
+        }
+      } catch (e) { /* 소리를 못 내는 환경이면 조용히 넘어감 */ }
+    }
+
+    const GRAPES = 16;
+    const grapeMat = new THREE.MeshPhysicalMaterial({ color: 0x5b1f8f, roughness: 0.22, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.1, emissive: 0x2a0b45, emissiveIntensity: 0.5 });
+    const grapeMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), grapeMat, GRAPES);
+    grapeMesh.frustumCulled = false;
+    grapeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    fxGroup.add(grapeMesh);
+    const grapes = Array.from({ length: GRAPES }, () => ({ alive: false, p: new THREE.Vector3(), v: new THREE.Vector3(), age: 0, r: 1, spin: 0 }));
+    const _gm = new THREE.Matrix4(), _gq = new THREE.Quaternion(), _gs = new THREE.Vector3(), _ge = new THREE.Euler(), _gp = new THREE.Vector3();
+    let grapeIdx = 0;
+
+    function launchGrapes(n = 9) {
+      // 회전 중인 캔의 입구 위치 (canGroup 기준 → artRoot 기준)
+      _gp.copy(tabOpening).applyAxisAngle(new THREE.Vector3(0, 1, 0), canGroup.rotation.y);
+      _gp.y += canGroup.position.y;
+      for (let j = 0; j < n; j++) {
+        const g = grapes[grapeIdx++ % GRAPES];
+        const a = Math.random() * Math.PI * 2, sp = (0.25 + Math.random() * 0.45) * CAN_HEIGHT;
+        g.alive = true; g.age = 0; g.spin = (Math.random() - 0.5) * 8;
+        g.r = canRadius * (0.13 + Math.random() * 0.05);
+        g.p.copy(_gp);
+        g.v.set(Math.cos(a) * sp, (1.3 + Math.random() * 0.9) * CAN_HEIGHT, Math.sin(a) * sp);
+      }
+    }
+    let lastPop = -10;
+    function popCan() {
+      const now = performance.now() / 1000;
+      if (now - lastPop < 0.25) return;          // 연속 호출 방지
+      lastPop = now;
+      playOpenSound();
+      launchGrapes();
+    }
+
+    function updateGrapes(dt) {
+      const half = canRadius * 2.9 / 2 * Math.min(1, pedT);
+      const pedH = CAN_HEIGHT * 0.55 * Math.min(1, pedT);
+      const g0 = -2.2 * CAN_HEIGHT;
+      let any = false;
+      grapes.forEach((g, i) => {
+        if (!g.alive) { _gm.makeScale(0, 0, 0); grapeMesh.setMatrixAt(i, _gm); return; }
+        any = true;
+        g.age += dt;
+        g.v.y += g0 * dt;
+        g.p.addScaledVector(g.v, dt);
+        const onPed = Math.abs(g.p.x) < half && Math.abs(g.p.z) < half;
+        const floor = (onPed ? 0 : -pedH) + g.r;
+        // 캔 몸통과 부딪히면 바깥으로 튕김
+        const rr = Math.hypot(g.p.x, g.p.z);
+        if (g.p.y < CAN_HEIGHT && rr < canRadius + g.r && rr > 1e-4) {
+          const nx = g.p.x / rr, nz = g.p.z / rr;
+          g.p.x = nx * (canRadius + g.r); g.p.z = nz * (canRadius + g.r);
+          const vn = g.v.x * nx + g.v.z * nz;
+          if (vn < 0) { g.v.x -= 1.6 * vn * nx; g.v.z -= 1.6 * vn * nz; }
+        }
+        if (g.p.y < floor) {
+          g.p.y = floor;
+          if (g.v.y < 0) g.v.y = -g.v.y * 0.45;
+          g.v.x *= 0.82; g.v.z *= 0.82;
+        }
+        const life = 4.5, shrink = g.age > life - 0.6 ? Math.max(0, (life - g.age) / 0.6) : 1;
+        if (g.age > life) g.alive = false;
+        _ge.set(g.age * g.spin, g.age * g.spin * 0.7, 0);
+        _gq.setFromEuler(_ge);
+        _gs.set(g.r * shrink, g.r * shrink * 1.08, g.r * shrink);
+        _gm.compose(g.p, _gq, _gs);
+        grapeMesh.setMatrixAt(i, _gm);
+      });
+      grapeMesh.visible = any;
+      grapeMesh.instanceMatrix.needsUpdate = true;
     }
 
     // (6) 가장자리 프레넬 글로우 + 입구에서 솟는 빛기둥
@@ -725,6 +999,7 @@
       beam.position.set(tabOpening.x, tabOpening.y + bh / 2, tabOpening.z);
     }
     layoutFX();
+    layoutPedestal();
 
     let pulseTimer = 0;
     let hintTimer = 0;
@@ -766,7 +1041,7 @@
       // 버블
       bubbles.visible = on;
       bubMat.opacity = fx * 0.85;
-      bubMat.size = 0.13 * sc;
+      bubMat.size = 0.16 * sc;
       if (on) {
         bub.forEach((b, i) => {
           b.y += b.v * dt;
@@ -794,13 +1069,17 @@
         cometGeo.attributes.position.needsUpdate = true;
       }
 
+      updateExtraFX(dt, t, on, sc);
+      updatePedestal(dt, t, k);
+      updateGrapes(dt);
+
       // 림 글로우 (보라 ↔ 청록 색 순환), 빛기둥, 라벨 발광
       rimGlow.visible = on && !arMode;   // 캔 윤곽에 딱 붙어야 하는 효과라 AR에서는 생략
       rimMat.uniforms.uOpacity.value = fx * (0.4 + 0.12 * Math.sin(t * 4));
       rimMat.uniforms.uColor.value.setHSL(0.78 - 0.25 * (0.5 + 0.5 * Math.sin(t * 0.8)), 0.9, 0.6);
       beam.visible = on;
       beamMat.uniforms.uTime.value = t;
-      beamMat.uniforms.uOpacity.value = fx * 0.32;
+      beamMat.uniforms.uOpacity.value = fx * 0.42;
       labelMat.emissiveIntensity = fx * (0.04 + 0.02 * Math.sin(t * 3));
 
       // 네온 조명이 캔 주위를 돈다
@@ -863,6 +1142,8 @@
     let mindar = null;
     let arFound = false;
     let captionTimer = 0;
+    let lostTimer = 0;
+    const foundToast = $('found-toast');
     let virtualCanVisible = false;
     const occluderMats = [labelMat, metalMat, lidMat, tabMat, scoreMat, holeMat];
 
@@ -1008,18 +1289,24 @@
         anchor.group.add(artRoot);
 
         // 시연 흐름: Step 2 인식 → (바닥 링이 은은하게 깜빡이며 대기) → Step 3 터치하면 본 효과
+        // 인식되면 안내 배너만 띄우고, 효과는 관객이 캔을 눌렀을 때만 시작
         anchor.onTargetFound = () => {
           arFound = true;
+          clearTimeout(lostTimer);
           if (isArtMode) {
             guide.textContent = '화면 속 캔을 터치하면 다시 터집니다';
-            burstParticles(); triggerShock(0.01, 1.2);
           } else {
-            guide.textContent = '캔 인식됨 · 화면 속 캔을 터치해 작품을 깨워 보세요 👆';
+            foundToast.classList.add('show');
+            guide.textContent = '캔을 눌러 보세요';
           }
         };
         anchor.onTargetLost = () => {
           arFound = false;
+          foundToast.classList.remove('show');
           guide.textContent = '웰치스 캔 정면(로고)을 화면 가운데에 비춰 주세요';
+          // 잠깐 흔들려서 놓친 건 봐주고, 3초 넘게 안 보이면 처음 상태로 → 다시 비추면 '인식되었습니다'부터
+          clearTimeout(lostTimer);
+          lostTimer = setTimeout(() => { if (!arFound && isArtMode) setArtMode(false); }, 3000);
         };
 
         try { await mindar.start(); }
@@ -1061,6 +1348,8 @@
       arContainer.style.display = 'none';
       arMode = false;
       arFound = false;
+      clearTimeout(lostTimer);
+      foundToast.classList.remove('show');
 
       scene.add(artRoot);
       artRoot.scale.setScalar(1);
@@ -1091,6 +1380,7 @@
       hitProxy.getWorldPosition(_tapV).project(mindar.camera);
       const near = Math.hypot(pointer.x - _tapV.x, (pointer.y - _tapV.y) * rect.height / rect.width) < 0.6;
       if (hitsCan() || near) {
+        foundToast.classList.remove('show');
         if (!isArtMode) {
           setArtMode(true);
           // 설명 박스가 캔을 가리지 않게 4초 뒤 숨김
