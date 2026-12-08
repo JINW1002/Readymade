@@ -727,6 +727,7 @@
     layoutFX();
 
     let pulseTimer = 0;
+    let hintTimer = 0;
     function updateFX(dt, t, k) {
       fx += ((isArtMode ? 1 : 0) - fx) * k;
       const on = fx > 0.004;
@@ -738,8 +739,14 @@
         c.mesh.rotation.y += c.speed * dt;
       });
 
-      holoFloor.visible = on;
-      holoFloor.material.opacity = fx * (0.5 + 0.15 * Math.sin(t * 3));
+      // AR에서 캔이 인식됐지만 아직 터치 전: 바닥 링만 은은하게 깜빡이며 '터치해 보세요' 신호
+      const waiting = arMode && arFound && !isArtMode;
+      holoFloor.visible = on || waiting;
+      holoFloor.material.opacity = Math.max(fx * (0.5 + 0.15 * Math.sin(t * 3)), waiting ? 0.25 + 0.15 * Math.sin(t * 4) : 0);
+      if (waiting) {
+        hintTimer -= dt;
+        if (hintTimer <= 0) { triggerShock(0.01, 1.4); hintTimer = 1.6; }
+      }
       holoFloor.rotation.z += 0.35 * dt;
 
       // 주기적 충격파
@@ -1000,15 +1007,15 @@
         artRoot.rotation.set(0, 0, 0);
         anchor.group.add(artRoot);
 
+        // 시연 흐름: Step 2 인식 → (바닥 링이 은은하게 깜빡이며 대기) → Step 3 터치하면 본 효과
         anchor.onTargetFound = () => {
           arFound = true;
-          guide.textContent = '캔 인식됨 ✨ 화면 속 캔을 탭하면 다시 터집니다';
-          if (!isArtMode) setArtMode(true);
-          else { burstParticles(); triggerShock(0.01, 1.2); }
-          // AR에서는 설명 박스가 캔을 가리지 않게 4초 뒤 숨김
-          clearTimeout(captionTimer);
-          caption.classList.add('active');
-          captionTimer = setTimeout(() => caption.classList.remove('active'), 4000);
+          if (isArtMode) {
+            guide.textContent = '화면 속 캔을 터치하면 다시 터집니다';
+            burstParticles(); triggerShock(0.01, 1.2);
+          } else {
+            guide.textContent = '캔 인식됨 · 화면 속 캔을 터치해 작품을 깨워 보세요 👆';
+          }
         };
         anchor.onTargetLost = () => {
           arFound = false;
@@ -1019,6 +1026,7 @@
         catch (e) { const er = e instanceof Error ? e : new Error(String(e ?? 'MindAR start 실패')); er.stage = 'start'; throw er; }
 
         arMode = true;
+        if (isArtMode) setArtMode(false);   // AR은 항상 '평범한 캔' 상태에서 시작 → 터치로 깨우기
         canGroup.position.y = 0;
         spin = 0;
         setVirtualCan(false);
@@ -1079,13 +1087,23 @@
       const rect = mindar.renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointer, mindar.camera);
-      if (hitsCan()) {
-        if (!isArtMode) setArtMode(true);
+      // 시연 중 손가락이 살짝 빗나가도 되도록, 캔 근처를 누르면 인정
+      hitProxy.getWorldPosition(_tapV).project(mindar.camera);
+      const near = Math.hypot(pointer.x - _tapV.x, (pointer.y - _tapV.y) * rect.height / rect.width) < 0.6;
+      if (hitsCan() || near) {
+        if (!isArtMode) {
+          setArtMode(true);
+          // 설명 박스가 캔을 가리지 않게 4초 뒤 숨김
+          clearTimeout(captionTimer);
+          captionTimer = setTimeout(() => caption.classList.remove('active'), 4000);
+        }
         burstParticles();
         triggerShock(0.01, 1.2);
         triggerShock(CAN_HEIGHT * 0.5, 1.0);
+        guide.textContent = '화면 속 캔을 터치하면 다시 터집니다';
       }
     });
+    const _tapV = new THREE.Vector3();
 
     addEventListener('resize', () => {
       camera.aspect = innerWidth / innerHeight;
