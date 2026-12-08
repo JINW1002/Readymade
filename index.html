@@ -74,9 +74,9 @@
   <!-- PC에서 주소 뒤에 ?compile 을 붙여 열면 나타남: 캔 인식 파일(targets.mind)을 미리 만들어 내려받는 도구 -->
   <div id="compile-tool">
     <b style="color:#38bdf8">캔 인식 파일 만들기</b><br/>
-    target.jpg로 targets.mind를 만들어 내려받습니다.<br/>받은 파일을 index.html과 같은 폴더에 넣고 깃허브에 올리세요.
+    target.jpg로 targets-v3.mind를 만들어 내려받습니다.<br/>받은 파일을 index.html과 같은 폴더에 넣고 깃허브에 올리세요.
     <div id="compile-status" style="margin-top:8px;color:#c084fc"></div>
-    <button id="compile-btn" class="pill">targets.mind 만들기</button>
+    <button id="compile-btn" class="pill">targets-v3.mind 만들기</button>
   </div>
 
   <div id="overlay">
@@ -115,9 +115,10 @@
 
     // ───────────────────────── 기본 설정 ─────────────────────────
     const CAN_HEIGHT = 2.4;            // 화면용 캔 높이 (씬 단위)
-    // target.jpg(캔 정면 사진을 캔 테두리에 딱 맞게 자른 것) 기준 비율 — AR에서 효과를 실물 캔에 맞추는 데 사용
-    const TARGET_ASPECT = 1.748;       // 사진 높이 / 너비
-    const TARGET_BODY_D = 0.915;       // 캔 몸통 지름 / 사진 너비
+    // target.jpg = 실물 캔 라벨 부분을 자른 사진. 아래 값은 그 사진 기준 비율 — AR에서 효과를 실물 캔에 맞추는 데 사용
+    // (사진 가로 = 1 이라고 할 때)
+    const TARGET_BODY_D = 0.914;       // 캔 몸통 지름
+    const TARGET_BOTTOM_Y = -0.862;    // 사진 중심에서 캔 바닥까지 (아래쪽이 -)
     const MINDAR_VER = '1.2.5';
     const BG_COLOR = 0x090a0f;
 
@@ -847,7 +848,8 @@
     // 흐름: 휴대폰으로 주소 접속 → AR 카메라 시작 → 웰치스 캔 정면을 비춤 → 캔을 인식하면 실물 캔에 효과가 붙는다
     const MINDAR_CORE  = `https://cdn.jsdelivr.net/npm/mind-ar@${MINDAR_VER}/dist/mindar-image.prod.js`;
     const MINDAR_THREE = `https://cdn.jsdelivr.net/npm/mind-ar@${MINDAR_VER}/dist/mindar-image-three.prod.js`;
-    const TARGET_CACHE_KEY = 'readymade-target-v1';
+    const TARGET_CACHE_KEY = 'readymade-target-v3';   // 타깃 사진을 바꾸면 숫자를 올린다
+    const TARGET_FILE = 'targets-v3.mind';
 
     let arMode = false;
     let arBusy = false;
@@ -867,7 +869,7 @@
     // 인식용 타깃 데이터(.mind) 준비: targets.mind 파일 → 이 기기에 저장된 것 → 즉석 학습 순서
     async function getTargetSrc() {
       try {
-        const r = await fetch('./targets.mind', { cache: 'no-store' });
+        const r = await fetch('./' + TARGET_FILE, { cache: 'no-store' });
         if (r.ok) {
           const buf = await r.arrayBuffer();
           if (buf.byteLength > 1000) return URL.createObjectURL(new Blob([buf]));
@@ -887,7 +889,7 @@
 
     async function compileTarget(onProgress) {
       const { Compiler } = await import(MINDAR_CORE);
-      const img = await loadImage('./target.jpg');
+      const img = await loadImage('./target.jpg?v=' + Date.now());   // 예전 사진이 캐시에서 나오지 않게
       const compiler = new Compiler();
       await compiler.compileImageTargets([img], onProgress);
       return compiler.exportData();
@@ -903,9 +905,9 @@
           const buf = await compileTarget((p) => { st.textContent = `학습 중… ${Math.round(p)}%`; });
           const a = document.createElement('a');
           a.href = URL.createObjectURL(new Blob([buf]));
-          a.download = 'targets.mind';
+          a.download = TARGET_FILE;
           a.click();
-          st.textContent = '완료! 다운로드된 targets.mind 를 폴더에 넣고 깃허브에 올리세요.';
+          st.textContent = `완료! 다운로드된 ${TARGET_FILE} 를 폴더에 넣고 깃허브에 올리세요.`;
         } catch (e) {
           console.error(e);
           st.textContent = '실패: ' + (e?.message || e);
@@ -949,7 +951,7 @@
         return '카메라를 열지 못했어요';
       }
       if (err?.stage === 'lib') return 'AR 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요';
-      if (err?.stage === 'target') return '캔 이미지 학습에 실패했어요. PC에서 주소 끝에 ?compile 을 붙여 targets.mind 를 만들어 올려 주세요';
+      if (err?.stage === 'target') return '캔 이미지 학습에 실패했어요. PC에서 주소 끝에 ?compile 을 붙여 targets-v3.mind 를 만들어 올려 주세요';
       if (err?.stage === 'start') return 'AR 카메라를 시작하지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요';
       return 'AR을 시작하지 못했어요';
     }
@@ -993,7 +995,7 @@
         const anchor = mindar.addAnchor(0);
         const s = TARGET_BODY_D / (2 * canRadius);
         artRoot.scale.setScalar(s);
-        artRoot.position.set(0, -TARGET_ASPECT / 2, -TARGET_BODY_D / 2);
+        artRoot.position.set(0, TARGET_BOTTOM_Y, -TARGET_BODY_D / 2);
         artRoot.rotation.set(0, 0, 0);
         anchor.group.add(artRoot);
 
